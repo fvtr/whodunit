@@ -1,7 +1,7 @@
 {
   "name": "mc-whodunit",
   "version": "1.0.0",
-  "description": "Reads a Minecraft crash log and names the mod that did it, the line that proves it and how to fix it. No upload, no dependencies.",
+  "description": "Reads a Minecraft crash log and shows up to three suspects, how sure it is and the lines that speak against them. No upload, no dependencies.",
   "type": "module",
   "license": "MIT",
   "author": "fvtr",

@@ -2,9 +2,9 @@
 
 # whodunit
 
-minecraft crashed. here is who did it.
+minecraft crashed. here is who might have done it.
 
-drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it reads the whole thing, finds the one line that matters, names the mod and tells you what to do. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from sending anything to another one.
+drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it shows a line-up: up to three suspects, how sure it is about each, and the log lines that speak against them. when the evidence is thin it says "not sure who did it" instead of picking somebody. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from sending anything to another one.
 
 fabric, forge, neoforge, quilt and plain minecraft (java edition), players and servers. takes `.txt`, `.log`, `.gz` and `.zip`, or just paste it.
 
@@ -17,46 +17,50 @@ npx github:fvtr/whodunit
 without a file it looks for the newest crash itself: the folder you are in, the normal launcher, prism, modrinth, curseforge, atlauncher, gdlauncher, technic.
 
 ```
-$ npx github:fvtr/whodunit crash-2024-11-02.txt
+$ npx github:fvtr/whodunit crash.txt
 
-  Sodium Extra needs Sodium, and it is missing
+  Not sure who did it
 
-  Sodium Extra cannot work without Sodium (0.5.x), and it is not in your mods folder.
+  A mod made a mistake, and the log does not settle which one. These two were there:
+  Lantern Works and Moss Core. Being there is no proof.
 
-  how to fix it
-  1. Download Sodium 0.5.x for Minecraft 1.20.1 and Fabric.
-  2. Put the file into your mods folder.
-  3. Start the game again.
+  the line-up
+  ████████████          58%  Lantern Works 2.1
+                             its code ran when it broke, line 7
+                             java.lang.NullPointerException: Rendering screen
+  ████                  18%  Moss Core 3.0
+                             one of the few mods in there
+  ░░░░░                 24%  a mod that this log does not show
 
-  who did it   Sodium Extra 0.5.4
-  also there   Sodium
-  your game    Minecraft 1.20.1, Fabric, Java 17
-  how sure     the log says so itself
-  the proof    line 7 of 17
-  net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra' (sodium-extra) 0.5.…
+  what to try
+  1. Did you add or update a mod right before this? Take that one out first.
+  2. If not, start with Lantern Works: get the newest version of Lantern Works for
+     Minecraft 1.20.1 and Forge and swap it for the old file.
+  3. Still crashing? Take out the two one at a time and start the game after each.
 ```
 
 `--text` prints it for a friend, with your user name and any addresses taken out. `--json` prints everything it knows. needs node 20.
 
 ## is it right?
 
-two times in three. i tried it on 133 real logs from public github issues that the rules had never seen:
+it names a mod in two of five logs, and is right about seven times in ten when it does. tried once on 191 real logs from public github issues that nothing here had read before:
 
 | | |
 |---|---|
-| tells a crash from no crash | 122 of 133 |
-| names the right mod, when a mod did it | 70 of 109 |
-| blames the wrong mod | 26 of 133 |
+| names a wrong mod | 23 of 191 |
+| names the right mod, when a mod did it | 52 of 177 |
+| the right mod is in the line-up | 128 of 177 |
+| tells a crash from no crash | 182 of 191 |
 
-so one time in five it names the wrong one. in about half of those it was the other side of a clash between two mods. "the log says so itself" is no promise either: a log can say what is missing and not whose fault that is. it shows you the line, so you can judge for yourself. [how that was measured, and what it doesn't tell you](ACCURACY.md).
+what it can't do: name a mod that isn't in the log. about one time in four the right one wasn't among its suspects at all. a tall suspect is still only a suspect. [how that was measured, and what it doesn't tell you](ACCURACY.md).
 
 if it got yours wrong, [send me the log](https://github.com/fvtr/whodunit/issues/new?template=wrong-answer.yml). that is worth more than a star.
 
 ## how it works
 
-no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks 44 questions, from the most certain to the least. the first one that fits is the answer. most logs take a few milliseconds, one of several megabytes about a second.
+no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks its questions, from the most certain to the least. the first one that fits says what broke. who did it is a sum: 23 kinds of clue, each with a weight learned from 597 real logs. most logs take a few milliseconds, one of several megabytes about a second.
 
-it knows 49 kinds of crash: missing and wrong versions, two mods changing the same code, mixins that failed, the wrong java, no memory, graphics drivers, shaders, damaged worlds, configs and jars, client mods on a server, a full disk, a taken port, and someone pressing F3+C.
+it knows 56 kinds of crash: missing and wrong versions, two mods changing the same code, mixins that failed, the wrong java, no memory, graphics drivers, shaders, damaged worlds, configs and jars, client mods on a server, a full disk, a taken port, and someone pressing F3+C.
 
 ## in your own bot or launcher
 
@@ -65,10 +69,12 @@ import { analyze, message } from 'mc-whodunit'
 
 const a = analyze(log)
 a.title      // 'Sodium Extra needs Sodium, and it is missing'
-a.culprit    // { id: 'sodium-extra', name: 'Sodium Extra', version: '0.5.4', file: '' }
+a.verdict    // 'accused', 'clash', 'unsure', 'no-mod' or 'nothing'
+a.culprit    // { id: 'sodium-extra', name: 'Sodium Extra', … }, or null when it isn't sure
+a.suspects   // [{ name: 'Sodium Extra', odds: 0.68, why: 'the log names it', proof: { line: 7, … } }, …]
+a.missing    // how likely it is that the right one is not in the log
 a.steps      // ['Download Sodium 0.5.x for Minecraft 1.20.1 and Fabric.', …]
 a.proof[0]   // { line: 7, text: "net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra'…" }
-a.certainty  // 'stated' (the log says it), 'likely' or 'a guess'
 message(a)   // all of it as text to post, names and addresses removed
 ```
 
