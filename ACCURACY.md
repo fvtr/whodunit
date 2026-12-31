@@ -1,8 +1,49 @@
 # how good is it?
 
-two sets of real logs that people attached to public github issues. each set was cut in two before any result was seen. one half was used to write the rules, the other was held back, and logs from one repository always stayed in the same half.
+four sets of real logs that people attached to public github issues. the newest comes first, and it is the one to believe.
 
-## the second set, 31 december 2026
+## the third and the fourth set, 31 december 2026
+
+| | third | fourth |
+|---|---|---|
+| logs with a label | 181 | 191 |
+| from | 181 repositories | 191 repositories, one log per owner |
+| names the right mod, when a mod is to blame | **70 of 150** (47%, 39 to 55) | **91 of 177** (51%, 44 to 59) |
+| the right mod is named or listed as "also involved" | 78 of 150 (52%) | 103 of 177 (58%) |
+| blames a wrong mod | **47 of 181** (26%, 20 to 33) | **55 of 191** (29%, 23 to 36) |
+| of those, it named the other side of a clash | 14 of 47 | 10 of 55 |
+| crash or no crash | 154 of 181 (85%, 79 to 90) | 165 of 191 (86%, 81 to 91) |
+| fully right | 90 of 181 (50%) | 98 of 191 (51%) |
+| names nobody, when it crashed and no mod is to blame | 6 of 16 | 5 of 12 |
+| recognises a log without a crash | 14 of 15 | 2 of 2 |
+
+the two numbers after a percentage are the 95% interval (wilson).
+
+these are worse than the older sets, and fairer:
+
+- they come from mods, from modpacks and from servers, about a third each. the older two were mostly mods.
+- all labels were written from the threads first and sealed with a checksum. only then did any version read a log. each set was run once.
+- no owner in one of them is in any other set.
+- 44 threads of the third set and 36 of the fourth never settled who it was. those logs were left out.
+- "crash" here also means a plugin that didn't start or a server that froze. it missed many of those: 13 of 65 server logs in the fourth set read as "nothing crashed".
+
+when it named a mod, how often was it the wrong one?
+
+| it said | third | fourth |
+|---|---|---|
+| the log says so itself | 6 of 15 | 7 of 22 |
+| likely | 40 of 94 | 45 of 113 |
+| a guess | 1 of 5 | 3 of 5 |
+
+### the version that isn't here
+
+there is a more careful version. it shows up to three suspects and says "not sure who did it" when the evidence is thin. on the fourth set it named a wrong mod in 23 of 191 logs instead of 55, and it had the right one among its suspects in 128 of 177. it names the right mod in the headline less often, 52 of 177. the bar for putting it here was set before: a wrong name in at most 12%. 23 of 191 is 12.04%. it stays out until it passes on logs it hasn't seen.
+
+## the older two sets
+
+each of these was cut in two before any result was seen. one half was used to write the rules, the other was held back, and logs from one repository always stayed in the same half.
+
+### the second set, 31 december 2026
 
 267 logs from 228 repositories, none of them in the first set.
 
@@ -19,7 +60,7 @@ two sets of real logs that people attached to public github issues. each set was
 
 "fully right" means it said correctly whether there was a crash, and it named the mod of the label, or no mod when the label has none.
 
-### did the new rules help?
+#### did the new rules help?
 
 on the logs they were written from, a lot. on the others, hardly. the same logs with the rules from the day before:
 
@@ -30,7 +71,7 @@ on the logs they were written from, a lot. on the others, hardly. the same logs 
 
 that is why a number from the logs you tuned on is worth nothing. the goal was 85% right and 10% wrong. it was not reached.
 
-### how sure is "sure"?
+#### how sure is "sure"?
 
 when it named a mod, how often was it the wrong one?
 
@@ -42,21 +83,21 @@ when it named a mod, how often was it the wrong one?
 
 so the first line is no better than the second. the log does say what is wrong there, but not always whose fault it is: "a needs b" can be the mistake of a, of b, or of the pack that forgot b. until this measurement the tool called that "certain". it doesn't any more.
 
-### how the labels were made
+#### how the labels were made
 
-- a language model read each issue with its comments and wrote down the mod that was fixed, removed or named as the cause by the people in the thread. whodunit's answer was not used.
+- in all four sets a language model read each issue with its comments and wrote down the mod that was fixed, removed or named as the cause by the people in the thread. whodunit's answer was not used.
 - 76 more logs were dropped because the thread never settled it.
 - when a thread only shows that two mods clash, or that a needs b, both count as right.
 - when one side turned out to be at fault, naming the other one counts as wrong. those are the "other side of a clash".
 - other spellings of the same mod count too. in the first half some were added after seeing results, in the held-back half before.
 
-### what was not clean
+#### what was not clean
 
-- the same model wrote the labels and the rules, and it had read the issues of both halves (without knowing which half they were in). it had not seen an answer for a held-back log.
+- the same model wrote the labels and the rules, in all four sets, and it had read the issues of both halves (without knowing which half they were in). it had not seen an answer for a held-back log.
 - the held-back half was run once with the final rules, and then twice more for the two comparison tables above. nothing was changed because of it except the word "certain".
 - no person has checked every label.
 
-## the first set, 30 december 2026
+### the first set, 30 december 2026
 
 149 logs from 76 repositories.
 

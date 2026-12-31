@@ -4,7 +4,7 @@
 
 minecraft crashed. here is who did it.
 
-drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it reads the whole thing, finds the one line that matters, names the mod and tells you what to do. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from sending anything to another one.
+drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it reads the whole thing, shows the line it thinks matters, names the mod it suspects and tells you what to try. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from sending anything to another one.
 
 fabric, forge, neoforge, quilt and plain minecraft (java edition), players and servers. takes `.txt`, `.log`, `.gz` and `.zip`, or just paste it.
 
@@ -40,15 +40,18 @@ $ npx github:fvtr/whodunit crash-2024-11-02.txt
 
 ## is it right?
 
-two times in three. i tried it on 133 real logs from public github issues that the rules had never seen:
+about half the time. i tried it on four sets of real logs from public github issues. none of its rules were written from them:
 
-| | |
-|---|---|
-| tells a crash from no crash | 122 of 133 |
-| names the right mod, when a mod did it | 70 of 109 |
-| blames the wrong mod | 26 of 133 |
+| | first set | second | third | fourth |
+|---|---|---|---|---|
+| logs | 74 | 133 | 181 | 191 |
+| names the right mod, when a mod did it | 46 of 61 | 70 of 109 | 70 of 150 | **91 of 177** |
+| blames the wrong mod | 18 of 74 | 26 of 133 | 47 of 181 | **55 of 191** |
+| tells a crash from no crash | 71 of 74 | 122 of 133 | 154 of 181 | **165 of 191** |
 
-so one time in five it names the wrong one. in about half of those it was the other side of a clash between two mods. "the log says so itself" is no promise either: a log can say what is missing and not whose fault that is. it shows you the line, so you can judge for yourself. [how that was measured, and what it doesn't tell you](ACCURACY.md).
+the third and fourth are the ones to believe: their labels were locked away before any version had read a log, and almost a third of those logs come from servers. in more than one of four it names the wrong mod.
+
+what it can't do: tell you when it is wrong. "the log says so itself" was wrong in 13 of 37 of those headlines, because a log can say what is missing and not whose fault that is. so don't blame an author because of it. it shows you the line: read that, and update the mod before you complain to anybody. [how that was measured, and what it doesn't tell you](ACCURACY.md).
 
 if it got yours wrong, [send me the log](https://github.com/fvtr/whodunit/issues/new?template=wrong-answer.yml). that is worth more than a star.
 
