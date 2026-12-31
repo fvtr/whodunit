@@ -2,11 +2,11 @@
 import { readFileSync, statSync } from 'node:fs'
 import { basename } from 'node:path'
 import { stdin, stdout, stderr, argv, env, exit } from 'node:process'
-import { analyze, message } from '../src/engine/index.js'
+import { analyze, message, percent } from '../src/engine/index.js'
 import { readFiles } from '../src/engine/files.js'
 import { newest } from './find.mjs'
 
-const HELP = `whodunit: reads a Minecraft crash and names the mod that did it
+const HELP = `whodunit: reads a Minecraft crash and shows who might have done it
 
   whodunit                 finds the newest crash on this computer
   whodunit <file> ...      .txt, .log, .gz or .zip. several files: the one that says the most wins
@@ -38,15 +38,23 @@ else {
   const color = flags.includes('--color') || (stdout.isTTY && !('NO_COLOR' in env)), c = (n, s) => color ? `\x1b[${n}m${s}\x1b[0m` : s
   const width = Math.min(stdout.columns || 88, 92) - 4, nf = new Intl.NumberFormat('en')
   const wrap = (text, pad = '') => { const lines = ['']; for (const w of text.split(/\s+/)) { if (lines.at(-1) && lines.at(-1).length + w.length + 1 > width - pad.length) lines.push(''); lines[lines.length - 1] += (lines.at(-1) ? ' ' : '') + w } return lines.join('\n  ' + pad) }
-  const row = (k, v) => v && `  ${c('2', k.padEnd(13))}${v}`, e = a.env, who = a.culprit
+  const row = (k, v) => v && `  ${c('2', k.padEnd(13))}${v}`, e = a.env
   const out = [found && c('2', `  ${found}\n`), `  ${c(a.crashed ? '1;38;5;203' : '1', wrap(a.title))}`, '', `  ${wrap(a.what)}`, '']
-  if (a.steps.length) out.push(`  ${c('1', a.crashed ? 'how to fix it' : 'what you can do')}`, ...a.steps.map((s, i) => `  ${c('38;5;203', i + 1 + '.')} ${wrap(s, '   ')}`), '')
+  if (a.crashed && a.suspects.length) { // as long as it is likely
+    const it = a.verdict === 'accused' ? 1 : a.verdict === 'clash' ? 2 : 0, bar = (n, hot) => `${c(hot ? '38;5;203' : '38;5;138', '█'.repeat(Math.max(1, Math.round(n * 20))).padEnd(20))} ${percent(n).padStart(4)}`, pad = ' '.repeat(25), seen = new Set()
+    out.push(`  ${c('1', 'the line-up')}`)
+    a.suspects.forEach((s, i) => {
+      out.push(`  ${bar(s.odds, i < it)}  ${c('1', s.name || s.id)}${s.version ? ` ${s.version}` : ''}`, `  ${pad}  ${s.why}${s.proof ? `, line ${nf.format(s.proof.line)}` : ''}`)
+      if (s.proof && !seen.has(s.proof.line)) { seen.add(s.proof.line); const room = width - 27; out.push(`  ${pad}  ${c('38;5;209', s.proof.text.length > room ? s.proof.text.slice(0, room - 1) + '…' : s.proof.text)}`) }
+    })
+    if (a.missing >= .1) out.push(`  ${c('2', '░'.repeat(Math.max(1, Math.round(a.missing * 20))).padEnd(20))} ${percent(a.missing).padStart(4)}  a mod that this log does not show`)
+    out.push('')
+  }
+  if (a.steps.length) out.push(`  ${c('1', !a.crashed ? 'what you can do' : a.culprit || !a.suspects.length ? 'how to fix it' : 'what to try')}`, ...a.steps.map((s, i) => `  ${c('38;5;203', i + 1 + '.')} ${wrap(s, '   ')}`), '')
   out.push(
-    row('who did it', who && [who.name, who.version].filter(Boolean).join(' ') + (who.file ? c('2', `  ${who.file}`) : '')),
-    row('also there', a.involved.slice(0, 3).map(m => m.name).join(', ')),
     row('your game', [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')),
-    row('how sure', a.crashed && { stated: 'the log says so itself', likely: 'likely, the trail leads there', 'a guess': 'a guess, read it with care' }[a.certainty]),
-    row('the proof', a.proof[0] ? `line ${nf.format(a.proof[0].line)} of ${nf.format(a.lines)}` : `${nf.format(a.lines)} lines read`),
+    row('how sure', a.culprit && 'likely, not certain'),
+    row(a.crashed && a.proof[0] ? 'it broke at' : 'the log', a.proof[0] ? `line ${nf.format(a.proof[0].line)} of ${nf.format(a.lines)}` : `${nf.format(a.lines)} lines read`),
     a.proof[0] && `  ${c('38;5;209', a.proof[0].text.length > width ? a.proof[0].text.slice(0, width - 1) + '…' : a.proof[0].text)}`)
   stdout.write('\n' + out.filter(x => x || x === '').join('\n') + '\n\n')
 }

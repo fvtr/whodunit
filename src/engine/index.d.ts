@@ -14,6 +14,7 @@ export interface Answer {
 export const KINDS: Record<string, [string, string]>
 export const VERSION: number
 export function analyze(text: string): Answer
+export function percent(n: number): string
 export function message(a: Answer): string
 export function redact(s: string): string
 export function javaFor(minecraft: string): number

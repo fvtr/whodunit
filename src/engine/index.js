@@ -53,10 +53,13 @@ export const redact = s => String(s)
   .replace(/(?<![\w.+-])(\d{2,3})((?:\.\d{1,3}){3})(?![\w.+-])/g, (m, a) => m.split('.').every(n => +n < 256) ? '(address)' : m)
   .replace(/((?:access|session)[_ -]?(?:token|id)["']?[:=, ]+)[\w.:-]{12,}/gi, '$1(hidden)').replace(/(Setting user: ?|--username,? )\S+/g, '$1you')
 
+export const percent = n => `${Math.round(n * 100)}%`
+
 /** The answer as a message for a friend. */
 export function message(a) {
   const e = a.env, head = [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')
-  return redact([a.title, '', a.crashed && a.certainty !== 'stated' ? `(${a.certainty === 'likely' ? 'likely, not certain' : 'this is a guess'}) ${a.what}` : a.what, '', ...(a.steps.length ? ['How to fix it:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `The line that shows it (${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
+  const lineup = a.crashed && a.suspects.length ? ['The line-up:', ...a.suspects.map(s => `${percent(s.odds)} ${s.name || s.id}: ${s.why}${s.proof ? ` (line ${s.proof.line})` : ''}`), a.missing >= .1 ? `${percent(a.missing)} a mod that this log does not show` : '', ''].filter((x, i, all) => x || i === all.length - 1) : []
+  return redact([a.title, '', a.culprit ? `(likely, not certain) ${a.what}` : a.what, '', ...lineup, ...(a.steps.length ? [a.culprit || !a.suspects.length ? 'How to fix it:' : 'What to try:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `Where it broke (line ${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
 }
 
 /** The shape the Python API has always returned. */
