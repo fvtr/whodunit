@@ -20,12 +20,13 @@ function decode(b) {
 }
 /** Old Java on Windows wrote logs in the alphabet of the computer: Cyrillic, Chinese or Western letters. */
 function older(b) {
-  let high = 0, upper = 0, pairs = 0, valid = 0
+  let high = 0, upper = 0, pairs = 0, valid = 0, until = 0
   for (let i = 0; i < b.length && high < 4000; i++) {
     if (b[i] < 0x80) continue
-    const n = b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : b[i] >= 0xc2 ? 2 : 0; let k = 1; while (k < n && (b[i + k] & 0xc0) === 0x80) k++
-    if (n && k === n) { valid += n; high += n; i += n - 1; continue } // a letter of UTF-8
     high++; if (b[i] >= 0xc0) upper++; if (b[i + 1] >= 0x80 || b[i - 1] >= 0x80) pairs++
+    if (i < until) continue
+    const n = b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : b[i] >= 0xc2 ? 2 : 0; let k = 1; while (k < n && (b[i + k] & 0xc0) === 0x80) k++
+    if (n && k === n) { valid += n; until = i + n } // a letter of UTF-8
   }
   if (!high || valid > high * .8) return '' // UTF-8 with a few broken letters
   if (pairs < high / 2) return new TextDecoder('windows-1252').decode(b)
