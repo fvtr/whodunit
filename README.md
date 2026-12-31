@@ -4,9 +4,9 @@
 
 minecraft crashed. here is who did it.
 
-drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it reads the whole thing, finds the one line that matters, names the mod and tells you what to do. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from connecting to anything.
+drop the log on **[the page](https://fvtr.github.io/whodunit/)**. it reads the whole thing, finds the one line that matters, names the mod and tells you what to do. the log stays on your computer: there is no server, and the page's content security policy blocks its scripts from sending anything to another one.
 
-fabric, forge, neoforge, quilt and plain minecraft, players and servers. takes `.txt`, `.log`, `.gz` and `.zip`, or just paste it.
+fabric, forge, neoforge, quilt and plain minecraft (java edition), players and servers. takes `.txt`, `.log`, `.gz` and `.zip`, or just paste it.
 
 ## or in a terminal
 
@@ -29,29 +29,32 @@ $ npx github:fvtr/whodunit crash-2024-11-02.txt
   3. Start the game again.
 
   who did it   Sodium Extra 0.5.4
-  how sure     certain, the log says so itself
+  also there   Sodium
+  your game    Minecraft 1.20.1, Fabric, Java 17
+  how sure     the log says so itself
   the proof    line 7 of 17
+  net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra' (sodium-extra) 0.5.…
 ```
 
 `--text` prints it for a friend, with your user name and any addresses taken out. `--json` prints everything it knows. needs node 20.
 
 ## is it right?
 
-mostly. i tried it on 74 real logs from public github issues that the rules had never seen:
+two times in three. i tried it on 133 real logs from public github issues that the rules had never seen:
 
 | | |
 |---|---|
-| tells a crash from no crash | 71 of 74 |
-| names the right mod, when a mod did it | 46 of 61 |
-| blames the wrong mod | 16 of 74 |
+| tells a crash from no crash | 122 of 133 |
+| names the right mod, when a mod did it | 70 of 109 |
+| blames the wrong mod | 26 of 133 |
 
-so one time in five it points at somebody innocent. it says how sure it is, and it always shows you the line, so you can judge for yourself. [how that was measured, and what it doesn't tell you](ACCURACY.md).
+so one time in five it names the wrong one. in about half of those it was the other side of a clash between two mods. "the log says so itself" is no promise either: a log can say what is missing and not whose fault that is. it shows you the line, so you can judge for yourself. [how that was measured, and what it doesn't tell you](ACCURACY.md).
 
 if it got yours wrong, [send me the log](https://github.com/fvtr/whodunit/issues/new?template=wrong-answer.yml). that is worth more than a star.
 
 ## how it works
 
-no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks about fifty questions, from the most certain to the least. the first one that fits is the answer. a log takes about 11 milliseconds.
+no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks 44 questions, from the most certain to the least. the first one that fits is the answer. most logs take a few milliseconds, one of several megabytes about a second.
 
 it knows 49 kinds of crash: missing and wrong versions, two mods changing the same code, mixins that failed, the wrong java, no memory, graphics drivers, shaders, damaged worlds, configs and jars, client mods on a server, a full disk, a taken port, and someone pressing F3+C.
 
@@ -65,7 +68,7 @@ a.title      // 'Sodium Extra needs Sodium, and it is missing'
 a.culprit    // { id: 'sodium-extra', name: 'Sodium Extra', version: '0.5.4', file: '' }
 a.steps      // ['Download Sodium 0.5.x for Minecraft 1.20.1 and Fabric.', …]
 a.proof[0]   // { line: 7, text: "net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra'…" }
-a.certainty  // 'certain', 'likely' or 'a guess'
+a.certainty  // 'stated' (the log says it), 'likely' or 'a guess'
 message(a)   // all of it as text to post, names and addresses removed
 ```
 

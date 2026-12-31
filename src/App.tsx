@@ -94,7 +94,7 @@ function Result({ a, name, title, onOpen, onAgain }: { a: Answer; name: string; 
     a.culprit ? ['Who did it', [a.culprit.name, a.culprit.version].filter(Boolean).join(' ')] : ['', ''], a.culprit?.file ? ['Its file', a.culprit.file] : ['', ''],
     a.involved.length ? ['Also involved', a.involved.slice(0, 3).map(m => m.name).join(', ')] : ['', ''],
     [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].some(Boolean) ? ['Your game', [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')] : ['', ''],
-    a.crashed ? ['How sure', a.certainty === 'certain' ? 'Certain. The log says so itself.' : a.certainty === 'likely' ? 'Likely. The trail leads there.' : 'A guess. Read it with care.'] : ['', ''],
+    a.crashed ? ['How sure', a.certainty === 'stated' ? 'The log says so itself.' : a.certainty === 'likely' ? 'Likely. The trail leads there.' : 'A guess. Read it with care.'] : ['', ''],
   ]
   const words = a.title.split(' ')
   return (
@@ -102,7 +102,7 @@ function Result({ a, name, title, onOpen, onAgain }: { a: Answer; name: string; 
       <i className="wire" aria-hidden /><Lamp on={a.crashed} />
       <h1 ref={title} tabIndex={-1} aria-label={a.title} data-long={a.title.length > 44 || undefined}>{words.map((w, i) => <span key={i} aria-hidden><b style={{ animationDelay: `${380 + i * 60}ms` }}>{w}</b></span>).flatMap((x, i) => i ? [' ', x] : [x])}</h1>
       <div className="rest">
-        {a.crashed && a.culprit && a.certainty !== 'certain' && <p className="doubt">{a.certainty === 'likely' ? 'Likely, not certain.' : 'This is a guess.'}</p>}
+        {a.crashed && a.culprit && a.certainty !== 'stated' && <p className="doubt">{a.certainty === 'likely' ? 'Likely, not certain.' : 'This is a guess.'}</p>}
         <p className="what">{a.what}</p>
         {a.steps.length > 0 && <section><h2>{a.crashed ? 'How to fix it' : 'What you can do'}</h2><ol>{a.steps.map(s => <li key={s}>{s}</li>)}</ol></section>}
         <div className="acts"><button className="main" onClick={copy}>{copied ? 'Copied' : 'Copy for a friend'}</button><button className="pill" onClick={onOpen}>Show the log</button><button className="pill" onClick={onAgain}>Another log</button><span className="sr" role="status">{copied ? 'The answer is copied.' : ''}</span></div>

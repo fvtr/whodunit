@@ -1,29 +1,83 @@
 # how good is it?
 
-measured on 30 december 2026 with 149 real logs that people attached to public github issues, from 76 repositories.
+two sets of real logs that people attached to public github issues. each set was cut in two before any result was seen. one half was used to write the rules, the other was held back, and logs from one repository always stayed in the same half.
 
-before the first rule was written, the logs were cut in two. one half was used to write the rules. the other half was held back, and logs from one repository always stayed in the same half, so a mod seen while tuning can't turn up in the test.
+## the second set, 31 december 2026
 
-| | held back (74) | used for tuning (75) |
+267 logs from 228 repositories, none of them in the first set.
+
+| | held back (133) | used for the rules (134) |
 |---|---|---|
-| crash or no crash | **71 of 74** | 72 of 75 |
-| fully right | **51 of 74** (69%) | 62 of 75 (83%) |
-| names the right mod, when a mod is to blame | **46 of 61** (75%) | 50 of 55 (91%) |
-| the right mod is named or listed as "also involved" | **50 of 61** (82%) | 53 of 55 (96%) |
-| blames a wrong mod | **16 of 74** (22%) | 11 of 75 (15%) |
-| says "no mod" when the label names none | **3 of 10** | 5 of 11 |
-| recognises a log without a crash | **2 of 3** | 7 of 9 |
+| crash or no crash | **122 of 133** (92%) | 123 of 134 |
+| fully right | **88 of 133** (66%) | 100 of 134 (75%) |
+| names the right mod, when a mod is to blame | **70 of 109** (64%) | 78 of 108 (72%) |
+| the right mod is named or listed as "also involved" | **77 of 109** (71%) | 87 of 108 (81%) |
+| blames a wrong mod | **26 of 133** (20%) | 18 of 134 (13%) |
+| of those, it named the other side of a clash | 12 of 26 | 7 of 18 |
+| says "no mod" when none is to blame | **10 of 11** | 3 of 5 |
+| recognises a log without a crash | **12 of 13** | 18 of 21 |
 
 "fully right" means it said correctly whether there was a crash, and it named the mod of the label, or no mod when the label has none.
 
-time for one log on an apple m5 with node: median 11 ms, 95% under 0.25 s, the slowest (a 7 MB log) 1.2 s.
+### did the new rules help?
+
+on the logs they were written from, a lot. on the others, hardly. the same logs with the rules from the day before:
+
+| | held back, before → after | used for the rules, before → after |
+|---|---|---|
+| right mod named | 67 → 70 of 109 | 58 → 78 of 108 |
+| wrong mod blamed | 27 → 26 of 133 | 31 → 18 of 134 |
+
+that is why a number from the logs you tuned on is worth nothing. the goal was 85% right and 10% wrong. it was not reached.
+
+### how sure is "sure"?
+
+when it named a mod, how often was it the wrong one?
+
+| it said | held back | used for the rules |
+|---|---|---|
+| the log says so itself | 6 of 15 | 1 of 8 |
+| likely | 20 of 79 | 14 of 78 |
+| a guess | 0 of 2 | 3 of 10 |
+
+so the first line is no better than the second. the log does say what is wrong there, but not always whose fault it is: "a needs b" can be the mistake of a, of b, or of the pack that forgot b. until this measurement the tool called that "certain". it doesn't any more.
+
+### how the labels were made
+
+- a language model read each issue with its comments and wrote down the mod that was fixed, removed or named as the cause by the people in the thread. whodunit's answer was not used.
+- 76 more logs were dropped because the thread never settled it.
+- when a thread only shows that two mods clash, or that a needs b, both count as right.
+- when one side turned out to be at fault, naming the other one counts as wrong. those are the "other side of a clash".
+- other spellings of the same mod count too. in the first half some were added after seeing results, in the held-back half before.
+
+### what was not clean
+
+- the same model wrote the labels and the rules, and it had read the issues of both halves (without knowing which half they were in). it had not seen an answer for a held-back log.
+- the held-back half was run once with the final rules, and then twice more for the two comparison tables above. nothing was changed because of it except the word "certain".
+- no person has checked every label.
+
+## the first set, 30 december 2026
+
+149 logs from 76 repositories.
+
+| | held back (74), then → now | used for the rules (75), then → now |
+|---|---|---|
+| crash or no crash | 71 → **71 of 74** | 72 → 72 of 75 |
+| fully right | 51 → **51 of 74** (69%) | 62 → 62 of 75 |
+| names the right mod, when a mod is to blame | 46 → **46 of 61** (75%) | 50 → 50 of 55 |
+| named or listed as "also involved" | 50 → **52 of 61** (85%) | 53 → 53 of 55 |
+| blames a wrong mod | 16 → **18 of 74** (24%) | 11 → 11 of 75 |
+| says "no mod" when the label names none | 3 → **3 of 10** | 5 → 5 of 11 |
+| recognises a log without a crash | 2 → **2 of 3** | 7 → 7 of 9 |
+
+the totals of this held-back half were printed several times while the first rules were written, so it is weaker than the second one.
 
 ## what these numbers don't tell you
 
-- **the logs are lopsided.** 121 of the 149 are mod conflicts, because that is what ends up on a mod's issue page. missing mods, old java, full memory and graphics drivers hardly appear. for those there is only [`test/crashes.mjs`](test/crashes.mjs), with a made-up log for every kind of crash it knows. that shows the rules do what they say, not how often they are right in the wild.
-- **it names a mod too easily.** where the label names nobody, it still names somebody in 7 of 10 logs.
+- **the logs are lopsided.** they come from the issue pages of mods, so nearly all of them are about a mod that broke. missing mods, old java, full memory and graphics drivers hardly appear. for those there is only [`test/crashes.mjs`](test/crashes.mjs), with a made-up log for every kind of crash it knows. that shows the rules do what they say, not how often they are right in the wild.
+- **some logs don't hold the answer.** people attach the wrong file, or the cause only came out in the comments. nobody could name the mod from those, and they still count as misses.
 - **the fix isn't measured.** only the mod and "crash or not" can be checked against a label.
-- **the labels aren't perfect.** a language model drafted them and a second one reviewed them, so there is no promise that a person read every log.
-- the single answers for the held-back half were never looked at, but the totals were printed several times while the work went on. that is weaker than looking once at the very end.
+
+time for one log on an apple m5 with node, while the machine was busy: median 7 ms, 95% under 0.3 s, the slowest (6.5 MB) 1.2 s.
 
 the logs themselves aren't in this repository. they belong to other people.

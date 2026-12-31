@@ -45,7 +45,7 @@ else {
     row('who did it', who && [who.name, who.version].filter(Boolean).join(' ') + (who.file ? c('2', `  ${who.file}`) : '')),
     row('also there', a.involved.slice(0, 3).map(m => m.name).join(', ')),
     row('your game', [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')),
-    row('how sure', a.crashed && { certain: 'certain, the log says so itself', likely: 'likely, the trail leads there', 'a guess': 'a guess, read it with care' }[a.certainty]),
+    row('how sure', a.crashed && { stated: 'the log says so itself', likely: 'likely, the trail leads there', 'a guess': 'a guess, read it with care' }[a.certainty]),
     row('the proof', a.proof[0] ? `line ${nf.format(a.proof[0].line)} of ${nf.format(a.lines)}` : `${nf.format(a.lines)} lines read`),
     a.proof[0] && `  ${c('38;5;209', a.proof[0].text.length > width ? a.proof[0].text.slice(0, width - 1) + '…' : a.proof[0].text)}`)
   stdout.write('\n' + out.filter(x => x || x === '').join('\n') + '\n\n')

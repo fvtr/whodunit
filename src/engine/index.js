@@ -19,7 +19,7 @@ export function analyze(text) {
   const culprit = clean(a.culprit) || null
   return {
     kind: a.kind, group: KINDS[a.kind][1], label: KINDS[a.kind][0], title: a.title, what: a.what.trim(), steps: a.steps.filter(Boolean),
-    culprit, involved: (a.involved || []).filter(m => m && !sameMod(m, culprit)).map(clean), sure: a.sure, certainty: a.sure >= .9 ? 'certain' : a.sure >= .65 ? 'likely' : 'a guess',
+    culprit, involved: (a.involved || []).filter(m => m && !sameMod(m, culprit)).map(clean), sure: a.sure, certainty: a.sure >= .9 ? 'stated' : a.sure >= .65 ? 'likely' : 'a guess',
     proof: proof.map(line => ({ line: line + 1, text: log.lines[line].trim() })), crashed: !['no-crash', 'not-a-log', 'empty'].includes(a.kind),
     env: log.env, lines: log.lines.length, ms: now() - t0,
   }
@@ -36,7 +36,7 @@ export const redact = s => String(s)
 /** The answer as a message for a friend. */
 export function message(a) {
   const e = a.env, head = [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')
-  return redact([a.title, '', a.crashed && a.certainty !== 'certain' ? `(${a.certainty === 'likely' ? 'likely, not certain' : 'this is a guess'}) ${a.what}` : a.what, '', ...(a.steps.length ? ['How to fix it:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `The line that shows it (${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
+  return redact([a.title, '', a.crashed && a.certainty !== 'stated' ? `(${a.certainty === 'likely' ? 'likely, not certain' : 'this is a guess'}) ${a.what}` : a.what, '', ...(a.steps.length ? ['How to fix it:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `The line that shows it (${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
 }
 
 /** The shape the Python API has always returned. */
