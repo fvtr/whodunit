@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { test } from 'node:test'
+import { analyze, KINDS, message, toApi } from '../src/engine/index.js'
+import { EXAMPLES } from '../src/examples.js'
+import crashes from './crashes.mjs'
+
+for (const [i, [kind, guilty, log]] of crashes.entries()) test(`${kind}${guilty ? ', ' + guilty : ''} (${i + 1})`, () => {
+  const a = analyze(log); assert.equal(a.kind, kind, `${a.kind}: ${a.title}`); assert.equal(a.culprit?.id.toLowerCase().replace(/\W/g, '') ?? null, guilty)
+  assert.ok(a.title && a.what, 'an answer in words'); assert.ok(a.title.length < 90, a.title); assert.ok(!/undefined|null|NaN|\[object/.test([a.title, a.what, ...a.steps].join(' ')), a.what)
+  if (a.crashed) { assert.ok(a.steps.length, 'steps to follow'); assert.ok(a.proof.length, 'a line that proves it'); const lines = log.split('\n'); for (const p of a.proof) assert.ok(lines[p.line - 1].includes(p.text.slice(0, 40)), `line ${p.line} is not "${p.text}"`) }
+})
+test('both mods of a conflict are named', () => { const a = analyze(crashes.find(c => c[0] === 'mixin-conflict')[2]); assert.deepEqual([a.culprit.id, ...a.involved.map(m => m.id)].sort(), ['lanternworks', 'mossgarden']) })
+test('the examples on the page', () => assert.deepEqual(EXAMPLES.map(e => { const a = analyze(e.text()); return [a.kind, a.culprit?.id || null] }), [['optifine-clash', 'optifine'], ['missing-dependency', 'createdeco'], ['out-of-memory', null]]))
+test('the sample of the project', () => { const a = analyze(readFileSync(new URL('./sample-crash.txt', import.meta.url), 'utf8')); assert.equal(a.kind, 'missing-dependency'); assert.equal(a.title, 'Sodium Extra needs Sodium, and it is missing'); assert.deepEqual(a.culprit, { id: 'sodium-extra', name: 'Sodium Extra', version: '0.5.4', file: '' }) })
+test('Windows line ends change nothing', () => { for (const [kind, , log] of crashes) assert.equal(analyze(log.replace(/\n/g, '\r\n')).kind, kind) })
+test('a log cut off anywhere never throws', () => { for (const [, , log] of crashes) for (const part of [.1, .35, .6, .85]) { const a = analyze(log.slice(Math.floor(log.length * part))); assert.ok(KINDS[a.kind]); analyze(log.slice(0, Math.floor(log.length * part))) } })
+test('strange input never throws', () => { for (const t of ['\0\0\0', '\n'.repeat(5000), 'a'.repeat(300000), 'Caused by: '.repeat(5000), '((((((\n'.repeat(3000), '\tat '.repeat(9000)]) { const t0 = performance.now(); analyze(t); assert.ok(performance.now() - t0 < 1500, 'too slow') } })
+test('the message for a friend hides who you are', () => {
+  const m = message(analyze('---- Minecraft Crash Report ----\nDescription: Initializing game\n\njava.lang.OutOfMemoryError: Java heap space in C:\\Users\\mochi\\AppData\\mods from 81.2.69.142\n\tat a.b.C.d(C.java:1)')); assert.ok(!/mochi|81\.2\.69/.test(m), m); assert.match(m, /How to fix it:/)
+})
+test('the shape of the Python API', () => { const r = toApi(analyze(crashes[3][2])); for (const k of ['summary', 'cause', 'fix', 'culprit', 'category', 'confidence', 'matched', 'source']) assert.ok(k in r, k); assert.equal(typeof r.confidence, 'number'); assert.ok(Array.isArray(r.matched)) })
+test('the engine needs nothing but itself', () => { const dir = new URL('../src/engine/', import.meta.url); for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^import .* from '([^']+)'|\b(fetch|XMLHttpRequest|require)\(/gm)) assert.ok(m[1]?.startsWith('./'), `${f}: ${m[0]}`) })
+test('kinds without a made-up log yet', t => { const missing = Object.keys(KINDS).filter(k => !crashes.some(c => c[0] === k)); t.diagnostic(`${Object.keys(KINDS).length} kinds, not covered here: ${missing.join(', ') || 'none'}`) })

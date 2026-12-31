@@ -1,0 +1,15 @@
+export interface Mod { id: string; name: string; version: string; file: string }
+export interface Answer {
+  kind: string; group: string; label: string; title: string; what: string; steps: string[]
+  culprit: Mod | null; involved: Mod[]; sure: number; certainty: 'certain' | 'likely' | 'a guess'; crashed: boolean
+  proof: { line: number; text: string }[]
+  env: { minecraft?: string; loader?: string; loaderVersion?: string; java?: string; javaMajor?: number; system?: string; maxMemory?: number; gpu?: string; server?: boolean; mods: number }
+  lines: number; ms: number
+}
+export const KINDS: Record<string, [string, string]>
+export const VERSION: number
+export function analyze(text: string): Answer
+export function message(a: Answer): string
+export function redact(s: string): string
+export function javaFor(minecraft: string): number
+export function toApi(a: Answer): Record<string, unknown>

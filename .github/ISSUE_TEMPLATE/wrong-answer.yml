@@ -1,0 +1,18 @@
+name: it blamed the wrong mod
+description: the most useful thing you can send. every one of these becomes a test.
+title: "wrong answer: "
+labels: ["wrong answer"]
+body:
+  - type: input
+    id: said
+    attributes: { label: what did whodunit say?, placeholder: "OptiFine and Sodium cannot run together" }
+    validations: { required: true }
+  - type: input
+    id: was
+    attributes: { label: what was it really?, description: "if you know. how you fixed it is even better." }
+  - type: textarea
+    id: log
+    attributes:
+      label: the log
+      description: "drop the crash report or latest.log in here. look through it first: logs hold your windows or mac user name and sometimes a server address."
+    validations: { required: true }

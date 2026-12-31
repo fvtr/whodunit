@@ -1,0 +1,35 @@
+{
+  "name": "mc-whodunit",
+  "version": "1.0.0",
+  "description": "Reads a Minecraft crash log and names the mod that did it, the line that proves it and how to fix it. No upload, no dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "author": "fvtr",
+  "repository": { "type": "git", "url": "git+https://github.com/fvtr/whodunit.git" },
+  "homepage": "https://fvtr.github.io/whodunit/",
+  "bugs": "https://github.com/fvtr/whodunit/issues",
+  "keywords": ["minecraft", "crash", "crash-report", "log", "log-analysis", "fabric", "forge", "neoforge", "quilt", "mods", "modding", "cli"],
+  "engines": { "node": ">=20" },
+  "bin": { "whodunit": "bin/whodunit.mjs", "mc-whodunit": "bin/whodunit.mjs" },
+  "types": "./src/engine/index.d.ts",
+  "exports": {
+    ".": { "types": "./src/engine/index.d.ts", "default": "./src/engine/index.js" },
+    "./files": { "types": "./src/engine/files.d.ts", "default": "./src/engine/files.js" }
+  },
+  "files": ["bin", "src/engine"],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test test/engine.test.mjs test/files.test.mjs test/cli.test.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

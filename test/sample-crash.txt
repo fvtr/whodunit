@@ -1,0 +1,16 @@
+---- Minecraft Crash Report ----
+// Why is it breaking :(
+
+Time: 2024-11-02 18:42:11
+Description: Mod loading error
+
+net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra' (sodium-extra) 0.5.4 requires version 0.5.x of mod 'sodium', which is missing!
+	at net.fabricmc.loader.impl.discovery.ModResolver.findCompatibleSet(ModResolver.java:201)
+	at net.fabricmc.loader.impl.FabricLoaderImpl.setup(FabricLoaderImpl.java:198)
+	at net.fabricmc.loader.impl.launch.knot.Knot.init(Knot.java:145)
+
+-- System Details --
+Minecraft Version: 1.20.1
+Operating System: Windows 11
+Java Version: 17.0.8, Eclipse Adoptium
+Fabric Loader: 0.15.3
