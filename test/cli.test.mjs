@@ -20,6 +20,7 @@ test('a pipe, as text and as JSON', () => {
   const t = run(['--text', '-'], text); assert.equal(t.code, 1); assert.doesNotMatch(t.out, /mochi/)
   const j = JSON.parse(run(['--json'], text).out); assert.equal(j.kind, 'out-of-memory'); assert.equal(j.crashed, true); assert.equal(j.proof[0].line, 4)
 })
+test("an empty file is nothing to read: exit code 2", () => assert.equal(run([put(join(root, "none.log"), 1, "")]).code, 2))
 test('a gz file', () => { const f = put(join(root, 'old.log.gz'), 1, gzipSync('---- Minecraft Crash Report ----\nDescription: x\n\njava.lang.OutOfMemoryError: Java heap space\n')); assert.match(run([f]).out, /memory/i) })
 test('no crash: exit code 0', () => assert.equal(run(['-'], '[12:00:00] [main/INFO]: Setting user: x\n[12:00:01] [Render thread/INFO]: Stopping!\n'.repeat(8)).code, 0))
 test('what it cannot read says so: exit code 2', () => { for (const a of [['nope.txt'], [root], ['--wat'], [put(join(root, 'pic.png'), 1, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1]))]]) { const r = run(a); assert.equal(r.code, 2, a.join()); assert.match(r.err, /^whodunit: .{10,}\n$/); assert.equal(r.out, '') } })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { analyze, message, type Answer } from './engine/index.js'
+import { message, type Answer } from './engine/index.js'
 import { EXAMPLES } from './examples.js'
-import { readFiles } from './engine/files.js'
+import { judge, stop } from './read'
 import { Wall } from './wall'
 
 type State = 'idle' | 'reading' | 'answer' | 'leaving'
@@ -16,12 +16,14 @@ export default function App() {
 
   useLayoutEffect(() => { if (!box.current) { wall.current = null; return } const q = (s: string) => box.current!.querySelector(s) as HTMLElement; wall.current ??= new Wall(box.current!, q('.track'), q('.fire'), q('.hot span'), q('.beam'), q('canvas') as HTMLCanvasElement) }, [])
 
-  const read = useCallback(async (text: string, from: string) => {
-    if (!text.trim() || !wall.current) return
-    const mine = ++round.current, still = calm()
-    if (text.length > 1e6) { setOver(false); setBusy(true); await wait(60); if (mine !== round.current) return } // megabytes take a second or two: say so first
-    const a = analyze(text); setBusy(false)
-    setError(''); setOver(false); setOpen(false)
+  const read = useCallback(async (job: { files: File[] } | { text: string; name: string }) => {
+    if (!wall.current) return
+    const mine = ++round.current, still = calm(), slow = setTimeout(() => { if (mine === round.current) setBusy(true) }, 250); setOver(false); setError('') // only a log that takes a while says so
+    const fail = (m: string) => { wall.current?.clear(); setOpen(false); setAnswer(null); setState('idle'); setError(m) }
+    let r; try { r = await judge(job) } catch (e) { if (mine === round.current) fail((e as Error).message); return } finally { clearTimeout(slow); if (mine === round.current) setBusy(false) }
+    if (mine !== round.current) return
+    const { text, name: from, answer: a } = r; if (!a) return fail('This file is empty.')
+    setOpen(false)
     if (wall.current!.phase !== 'empty' && !still) { setState('leaving'); await wait(240); if (mine !== round.current) return }
     setAnswer(a); setLog(text); setName(from); setState('reading'); scrollTo({ top: 0, behavior: 'instant' })
     await wall.current!.show(text, a.proof[0] ? a.proof[0].line - 1 : -1, still, a.crashed)
@@ -29,23 +31,21 @@ export default function App() {
     if (mine !== round.current) return
     setState('answer'); requestAnimationFrame(() => title.current?.focus({ preventScroll: true }))
   }, [])
-  const take = useCallback(async (files: File[]) => {
-    if (!files.length) return
-    try { const r = await readFiles(files); await read(r.text, r.name) } catch (e) { round.current++; setBusy(false); wall.current?.clear(); setOver(false); setOpen(false); setAnswer(null); setState('idle'); setError(e instanceof Error ? e.message : 'I could not read this file.') }
-  }, [read])
-  const again = useCallback(() => { round.current++; setBusy(false); wall.current!.clear(); setState('idle'); setAnswer(null); setLog(''); setError(''); setOpen(false); scrollTo({ top: 0, behavior: 'instant' }); setTimeout(() => field.current?.focus({ preventScroll: true }), 30) }, [])
+  const take = useCallback((files: File[]) => { if (files.length) read({ files }) }, [read])
+  const say = useCallback((text: string, name: string) => { if (text.trim()) read({ text, name }) }, [read])
+  const again = useCallback(() => { round.current++; stop(); setBusy(false); wall.current!.clear(); setState('idle'); setAnswer(null); setLog(''); setError(''); setOpen(false); scrollTo({ top: 0, behavior: 'instant' }); setTimeout(() => field.current?.focus({ preventScroll: true }), 30) }, [])
 
   useEffect(() => { // paste and drop work everywhere on the page
     let deep = 0
-    const paste = (e: ClipboardEvent) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); take(files); return } const t = e.clipboardData?.getData('text') || ''; if (t.trim()) { e.preventDefault(); read(t, 'pasted text') } }
+    const paste = (e: ClipboardEvent) => { const files = [...(e.clipboardData?.files || [])]; if (files.length) { e.preventDefault(); take(files); return } const t = e.clipboardData?.getData('text') || ''; if (t.trim()) { e.preventDefault(); say(t, 'pasted text') } }
     const has = (e: DragEvent) => [...(e.dataTransfer?.types || [])].some(t => t === 'Files' || t === 'text/plain')
     const enter = (e: DragEvent) => { if (has(e)) { deep++; e.preventDefault(); setOver(true) } }, leave = () => { if (--deep <= 0) { deep = 0; setOver(false) } }, move = (e: DragEvent) => { if (has(e)) e.preventDefault() }
-    const drop = (e: DragEvent) => { e.preventDefault(); deep = 0; setOver(false); const f = [...(e.dataTransfer?.files || [])]; if (f.length) take(f); else { const t = e.dataTransfer?.getData('text') || ''; if (t) read(t, 'dropped text') } }
+    const drop = (e: DragEvent) => { e.preventDefault(); deep = 0; setOver(false); const f = [...(e.dataTransfer?.files || [])]; if (f.length) take(f); else { const t = e.dataTransfer?.getData('text') || ''; say(t, 'dropped text') } }
     const key = (e: KeyboardEvent) => { if (wall.current?.phase === 'moving' && ['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); wall.current.finish() } }
     const size = () => wall.current?.resize()
     addEventListener('paste', paste); addEventListener('dragenter', enter); addEventListener('dragleave', leave); addEventListener('dragover', move); addEventListener('drop', drop); addEventListener('keydown', key); addEventListener('resize', size)
     return () => { removeEventListener('paste', paste); removeEventListener('dragenter', enter); removeEventListener('dragleave', leave); removeEventListener('dragover', move); removeEventListener('drop', drop); removeEventListener('keydown', key); removeEventListener('resize', size) }
-  }, [read, take])
+  }, [say, take])
 
   return (
     <div className="room" data-state={state} data-over={over || undefined} data-crashed={answer?.crashed}>
@@ -63,12 +63,12 @@ export default function App() {
         <h1>Your game crashed?<br /><em>Drop the log here.</em></h1>
         <p>It reads the whole thing, finds the one line that matters, and tells you what broke, who did it and how to fix it.</p>
         <div className="in">
-          <textarea ref={field} rows={1} defaultValue="" onInput={e => { const v = e.currentTarget.value; if (v.length > 60) read(v, 'typed text') }} onKeyDown={e => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { e.preventDefault(); read(e.currentTarget.value, 'typed text') } }} aria-label="Paste a crash report or a log" placeholder="Paste it here" spellCheck={false} />
+          <textarea ref={field} rows={1} defaultValue="" onInput={e => { const v = e.currentTarget.value; if (v.length > 60) say(v, 'typed text') }} onKeyDown={e => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { e.preventDefault(); say(e.currentTarget.value, 'typed text') } }} aria-label="Paste a crash report or a log" placeholder="Paste it here" spellCheck={false} />
           <button className="main" onClick={() => pick.current?.click()}>Choose a file</button>
           <input ref={pick} type="file" multiple accept=".txt,.log,.gz,.zip,text/plain" tabIndex={-1} aria-hidden onChange={e => { take([...(e.target.files || [])]); e.target.value = '' }} />
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="try">No crash at hand? Try {EXAMPLES.map((x, i) => <span key={x.name}>{i === 0 ? '' : i === EXAMPLES.length - 1 ? ' or ' : ', '}<button onClick={() => read(x.text(), x.file)}>{x.name}</button></span>)}.</p>
+        <p className="try">No crash at hand? Try {EXAMPLES.map((x, i) => <span key={x.name}>{i === 0 ? '' : i === EXAMPLES.length - 1 ? ' or ' : ', '}<button onClick={() => say(x.text(), x.file)}>{x.name}</button></span>)}.</p>
         <p className="safe">Your log stays on this device. Nothing is uploaded.</p>
       </main>}
 
@@ -102,6 +102,7 @@ function Result({ a, name, title, onOpen, onAgain }: { a: Answer; name: string; 
       <i className="wire" aria-hidden /><Lamp on={a.crashed} />
       <h1 ref={title} tabIndex={-1} aria-label={a.title} data-long={a.title.length > 44 || undefined}>{words.map((w, i) => <span key={i} aria-hidden><b style={{ animationDelay: `${380 + i * 60}ms` }}>{w}</b></span>).flatMap((x, i) => i ? [' ', x] : [x])}</h1>
       <div className="rest">
+        {a.crashed && a.culprit && a.certainty !== 'certain' && <p className="doubt">{a.certainty === 'likely' ? 'Likely, not certain.' : 'This is a guess.'}</p>}
         <p className="what">{a.what}</p>
         {a.steps.length > 0 && <section><h2>{a.crashed ? 'How to fix it' : 'What you can do'}</h2><ol>{a.steps.map(s => <li key={s}>{s}</li>)}</ol></section>}
         <div className="acts"><button className="main" onClick={copy}>{copied ? 'Copied' : 'Copy for a friend'}</button><button className="pill" onClick={onOpen}>Show the log</button><button className="pill" onClick={onAgain}>Another log</button><span className="sr" role="status">{copied ? 'The answer is copied.' : ''}</span></div>

@@ -36,7 +36,7 @@ export const redact = s => String(s)
 /** The answer as a message for a friend. */
 export function message(a) {
   const e = a.env, head = [e.minecraft && `Minecraft ${e.minecraft}`, e.loader && `${e.loader} ${e.loaderVersion || ''}`.trim(), e.javaMajor && `Java ${e.javaMajor}`].filter(Boolean).join(', ')
-  return redact([a.title, '', a.what, '', ...(a.steps.length ? ['How to fix it:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `The line that shows it (${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
+  return redact([a.title, '', a.crashed && a.certainty !== 'certain' ? `(${a.certainty === 'likely' ? 'likely, not certain' : 'this is a guess'}) ${a.what}` : a.what, '', ...(a.steps.length ? ['How to fix it:', ...a.steps.map((s, i) => `${i + 1}. ${s}`), ''] : []), a.proof[0] ? `The line that shows it (${a.proof[0].line}): ${a.proof[0].text.slice(0, 220)}` : '', head && `(${head})`].filter((x, i, all) => x || all[i - 1]).join('\n').trim())
 }
 
 /** The shape the Python API has always returned. */

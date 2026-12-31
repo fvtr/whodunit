@@ -23,7 +23,7 @@ export function places({ home = homedir(), platform = process.platform, env = pr
     const share = env.XDG_DATA_HOME || h('.local', 'share')
     one.push(h('.minecraft'), h('.var', 'app', 'com.mojang.Minecraft', '.minecraft'))
     for (const p of ['PrismLauncher/instances', 'PolyMC/instances', 'multimc/instances', 'ModrinthApp/profiles', 'com.modrinth.theseus/profiles', 'atlauncher/instances', 'gdlauncher_carbon/data/instances']) many.push(join(share, ...p.split('/')))
-    many.push(h('.var', 'app', 'org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher', 'instances'), h('.var', 'app', 'com.modrinth.ModrinthApp', 'data', 'ModrinthApp', 'profiles'), h('.technic', 'modpacks'), h('Documents', 'curseforge', 'minecraft', 'Instances'))
+    many.push(h('.var', 'app', 'org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher', 'instances'), h('.var', 'app', 'com.modrinth.ModrinthApp', 'data', 'ModrinthApp', 'profiles'), h('.config', 'gdlauncher_next', 'instances'), h('.technic', 'modpacks'), h('Documents', 'curseforge', 'minecraft', 'Instances'))
   }
   // Prism and MultiMC keep the game one folder deeper
   return [...one, ...many.flatMap(m => ls(m).flatMap(n => [join(m, n), join(m, n, '.minecraft'), join(m, n, 'minecraft'), join(m, n, 'instance')]))]

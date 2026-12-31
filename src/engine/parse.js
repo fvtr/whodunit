@@ -3,9 +3,12 @@ import { Mods, flat } from './mods.js'
 
 const EXC = /^(?:\[[^\]]*\] ?)*(?:\[[^\]]*\]: ?)?(?:Exception in thread "[^"]*" |Caused by: |Caused by \d+: |Exception message: |Failure message: |Reported exception thrown! ?|Error: |Exception: |.{0,60}?: )?((?:[a-zA-Z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable|Failure|Death|Interrupt|Crash|Loss)[\w$]*|[a-z]\w*\.[A-Z]\w*Exception|java\.lang\.(?:Error|Exception|Throwable))(?:: ?(.*))?$/
 
+/** Colours and other orders for a terminal, control characters, and the marks that turn the direction of a text around. */
+const ODD = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b\n]*(?:\u0007|\u001b\\)?|[@-Z\\^_])?|[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g
+
 export class Log {
   constructor(text) {
-    this.text = text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\u001b\[[0-9;]*m/g, '')
+    this.text = text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(ODD, '')
     this.lines = text.split('\n')
     // Most of a long log is chatter. The rules only read what is left without it, which makes them ten times faster.
     const keep = []; for (let i = 0; i < this.lines.length; i++) { const l = this.lines[i]; if (l.length < 9000 && !(QUIET.test(l) && !l.includes('rash'))) keep.push(i) }

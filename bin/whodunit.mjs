@@ -50,4 +50,4 @@ else {
     a.proof[0] && `  ${c('38;5;209', a.proof[0].text.length > width ? a.proof[0].text.slice(0, width - 1) + '…' : a.proof[0].text)}`)
   stdout.write('\n' + out.filter(x => x || x === '').join('\n') + '\n\n')
 }
-process.exitCode = a.crashed ? 1 : 0 // no exit(): on Windows it can cut a long answer short in a pipe
+process.exitCode = a.crashed ? 1 : a.kind === 'empty' ? 2 : 0 // no exit(): on Windows it can cut a long answer short in a pipe
