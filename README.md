@@ -25,12 +25,12 @@ $ npx github:fvtr/whodunit crash.txt
   Lantern Works and Moss Core. Being there is no proof.
 
   the line-up
-  ████████████          58%  Lantern Works 2.1
+  ████████████████      78%  Lantern Works 2.1
                              its code ran when it broke, line 7
                              java.lang.NullPointerException: Rendering screen
-  ████                  18%  Moss Core 3.0
+  ██                    10%  Moss Core 3.0
                              one of the few mods in there
-  ░░░░░                 24%  a mod that this log does not show
+  ░░                    12%  a mod that this log does not show
 
   what to try
   1. Did you add or update a mod right before this? Take that one out first.
@@ -43,22 +43,24 @@ $ npx github:fvtr/whodunit crash.txt
 
 ## is it right?
 
-it names a mod in two of five logs, and is right about seven times in ten when it does. tried once on 191 real logs from public github issues that nothing here had read before:
+it names a mod in one log out of four, and is right about nine times in ten when it does. for the rest it shows its suspects and says it isn't sure. tried once on 229 real logs from public github issues that nothing here had read before:
 
 | | |
 |---|---|
-| names a wrong mod | 23 of 191 |
-| names the right mod, when a mod did it | 52 of 177 |
-| the right mod is in the line-up | 128 of 177 |
-| tells a crash from no crash | 182 of 191 |
+| names a wrong mod | 7 of 229 |
+| names the right mod, when a mod did it | 47 of 209 |
+| the right mod is in the line-up | 151 of 209 |
+| tells a crash from no crash | 211 of 229 |
 
-what it can't do: name a mod that isn't in the log. about one time in four the right one wasn't among its suspects at all. a tall suspect is still only a suspect. [how that was measured, and what it doesn't tell you](ACCURACY.md).
+there were four sets before this one. the versions tried on those named a wrong mod in 12 to 29 of 100 logs, and the last one missed its own limit by a single log.
+
+what it can't do: name a mod that isn't in the log. about one time in four the right one wasn't among its suspects at all. and when nothing crashed, it still saw a crash in 7 of 18 logs. [how that was measured, and what it doesn't tell you](ACCURACY.md).
 
 if it got yours wrong, [send me the log](https://github.com/fvtr/whodunit/issues/new?template=wrong-answer.yml). that is worth more than a star.
 
 ## how it works
 
-no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks its questions, from the most certain to the least. the first one that fits says what broke. who did it is a sum: 23 kinds of clue, each with a weight learned from 597 real logs. most logs take a few milliseconds, one of several megabytes about a second.
+no ai. it takes the log apart into events, exceptions and their causes, works out which mod every line of a stack trace belongs to (from the mod list, the jar names and the mixin files), and then asks its questions, from the most certain to the least. the first one that fits says what broke. who did it is a sum of clues, with 28 weights learned from 579 real logs. most logs take a few milliseconds, one of several megabytes about a second.
 
 it knows 56 kinds of crash: missing and wrong versions, two mods changing the same code, mixins that failed, the wrong java, no memory, graphics drivers, shaders, damaged worlds, configs and jars, client mods on a server, a full disk, a taken port, and someone pressing F3+C.
 
@@ -71,7 +73,7 @@ const a = analyze(log)
 a.title      // 'Sodium Extra needs Sodium, and it is missing'
 a.verdict    // 'accused', 'clash', 'unsure', 'no-mod' or 'nothing'
 a.culprit    // { id: 'sodium-extra', name: 'Sodium Extra', … }, or null when it isn't sure
-a.suspects   // [{ name: 'Sodium Extra', odds: 0.68, why: 'the log names it', proof: { line: 7, … } }, …]
+a.suspects   // [{ name: 'Sodium Extra', odds: 0.85, why: 'the log names it', proof: { line: 7, … } }, …]
 a.missing    // how likely it is that the right one is not in the log
 a.steps      // ['Download Sodium 0.5.x for Minecraft 1.20.1 and Fabric.', …]
 a.proof[0]   // { line: 7, text: "net.fabricmc.loader.impl.FormattedException: Mod 'Sodium Extra'…" }
