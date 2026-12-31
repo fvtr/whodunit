@@ -4,18 +4,20 @@ import { frame as asFrame } from './parse.js'
 
 /** They draw everything, also what other mods made. */
 const DRAWS = /^(sodium|embeddium|rubidium|magnesium|iris|oculus|flywheel)$/
-const GAME = /^(minecraft|java|forge|neoforge|fabric|fabricloader|fabricapi|fabricapibase|quilt|quiltloader|quiltedfabricapi|mixin|mixinextras|fml|mcp|minecraftcoderpack|https?|file|net|c|class|index|key|unknown|modid|patchwork|connectorextras)$/
+const GAME = /^(minecraft|java|forge|neoforge|fabric|fabricloader|fabricapi|fabricapibase|quilt|quiltloader|quiltedfabricapi|mixin|mixinextras|fml|mcp|minecraftcoderpack|https?|file|net|c|class|index|key|unknown|modid|patchwork|connectorextras|info|file|craftbukkit|spigot|paper|purpur|folia|pufferfish|leaves|cleanroom|bukkit|bungeecord|velocity|waterfall)$/
 /** Answers that only repeat what the stack trace says. The others read words the loader wrote. */
 const TRACE = /^(disconnected|swallowed|mod-bug|mod-startup|ticking-entity|ticking-block|endless-loop|frozen|native-crash)$/
 
 /** What each clue is worth, learned from real logs (see ACCURACY.md). Above zero: more likely. */
-export const WEIGHTS = { words: 1.78, plain: 1.65, answer: 1.48, said: 1.34, close: 1.31, involved: 1.2, none: 0.97, mixin: 0.95, other: 0.89, last: 0.88, few: 0.81, thing: 0.8, share: 0.78, report: 0.75, loud: 0.42, class: 0.35, also: 0.33, touched: 0.31, top: 0.25, failed: 0.25, caller: 0.19, nomod: -0.05, library: -0.41, unknown: -0.76, bystander: -0.9, crowd: -1.37 }
-/** The headline names one mod from these odds on. */
-export const ACCUSE = .7
-/** An answer this sure repeats what the loader wrote itself: "A needs B, and it is missing". That was right in about three of four learning logs, and it counts as such. */
-const STATED = .9, STATED_ODDS = .77
-/** Questions whose answer is that two mods cannot stand each other. */
-const CLASH = /^(mixin-conflict|incompatible-mods|optifine-clash|renderer-twice|package-clash|id-conflict|world-generation)$/
+export const WEIGHTS = { answer: 2.33, plain: 1.95, words: 1.69, involved: 1.59, none: 1.48, few: 1.42, other: 1.34, said: 1.16, last: 1.13, close: 1.04, mixin: 0.93, failed: 0.82, report: 0.7, loud: 0.56, caller: 0.56, also: 0.53, thing: 0.46, share: 0.41, top: 0.36, touched: 0.34, nomod: 0.18, class: 0.11, library: -0.12, unknown: -0.48, crowd: -0.52, bystander: -1.55, noisy: -1.9 }
+/** The headline names one mod from these odds on. Chosen on 597 logs, each judged without the logs of the same owner: a wrong name in about one of twenty headlines, and below one in twelve on the hardest set alone. */
+export const ACCUSE = .8
+/** The sum is too sure of itself: "94 %" was right in about three of four. These two numbers turn it into what really happened. */
+const OFFSET = -.06, SLOPE = .59
+export const honest = p => 1 / (1 + Math.exp(-OFFSET - SLOPE * Math.log(Math.max(1e-6, p) / Math.max(1e-6, 1 - p))))
+/** Here the log says itself what does not fit: "A needs B 1.2, and 1.1 is there". */
+const STATED = /^(wrong-dependency|wrong-loader-version|wrong-minecraft|missing-dependency|duplicate-mods)$/, STATED_TWO = /^(incompatible-mods|optifine-clash|package-clash)$/
+const CLASH = /^(mixin-conflict|incompatible-mods|optifine-clash|package-clash|id-conflict|world-generation)$/
 /** Answers that leave the reason open. The others without a name (Java, memory, driver, ...) are an answer in themselves. */
 export const OPEN = /^(plugin-failed|disconnected|swallowed|cut-off|game-bug|unknown-crash|mixin-failed|native-crash|frozen|ticking-entity|ticking-block|endless-loop|missing-code)$/
 
@@ -25,21 +27,23 @@ export const nobody = a => ({ none: 1, plain: crashed(a) ? 0 : 1, nomod: crashed
 /** The odds: how likely each mod is, the likeliest first, and how likely it was none of them. */
 export function odds(clues, a, w = WEIGHTS) {
   const sum = o => Object.entries(o).reduce((s, [k, v]) => s + (w[k] || 0) * v, 0), score = clues.map(c => sum(c.clues)), nobodys = sum(nobody(a)), top = Math.max(nobodys, ...score), Z = Math.exp(nobodys - top) + score.reduce((s, q) => s + Math.exp(q - top), 0)
-  let none = Math.exp(nobodys - top) / Z, list = clues.map((c, i) => ({ ...c, p: Math.exp(score[i] - top) / Z })).sort((x, y) => y.p - x.p)
-  const said = a.culprit && a.sure >= STATED && list.find(c => sameMod(c.mod, a.culprit))
-  if (said && said.p < STATED_ODDS) { const rest = (1 - STATED_ODDS) / (1 - said.p); none *= rest; for (const c of list) c.p = c === said ? STATED_ODDS : c.p * rest; list.sort((x, y) => y.p - x.p) }
+  const none = Math.exp(nobodys - top) / Z, list = clues.map((c, i) => ({ ...c, p: Math.exp(score[i] - top) / Z })).sort((x, y) => y.p - x.p)
   return { none, list }
 }
 
-/** What the headline may say: nothing crashed, it was something else than a mod, one name, two names, or that it is not sure. One name takes more than good odds: the questions must point at the same mod. */
+/** What the headline may say: nothing crashed, it was something else than a mod, one name, two names, or that it is not sure. A name takes more than good odds: the questions must point at the same mod. */
 export function verdict(a, { list }, from = ACCUSE) {
   if (!crashed(a)) return { say: 'nothing', list }
-  if (!a.culprit && !OPEN.test(a.kind)) return { say: 'no-mod', list: [] }
-  if (CLASH.test(a.kind)) {
-    const one = list.find(c => sameMod(c.mod, a.culprit)), two = list.find(c => c !== one && (a.involved || []).some(m => sameMod(m, c.mod)))
-    if (one && two) { const pair = [one, two].sort((x, y) => y.p - x.p); return { say: 'clash', list: [...pair, ...list.filter(c => !pair.includes(c))] } }
+  if (a.kind === 'java-too-old' || !a.culprit && !OPEN.test(a.kind)) return { say: 'no-mod', list: [] }
+  const [one, two] = list, isIt = c => sameMod(c.mod, a.culprit), other = (a.involved || []).find(m => m && !sameMod(m, a.culprit)), inIt = c => isIt(c) || sameMod(c.mod, other)
+  if (CLASH.test(a.kind) && two) {
+    if (two.p >= .15 && one.p + two.p >= from && inIt(one) && inIt(two)) return { say: 'clash', list }
+    const pair = STATED_TWO.test(a.kind) ? [list.find(isIt), list.find(c => !isIt(c) && inIt(c))] : []
+    if (pair[0] && pair[1]) return { say: 'clash', list: [...pair, ...list.filter(c => !pair.includes(c))] }
   }
-  return { say: list[0]?.p >= from && sameMod(a.culprit, list[0].mod) ? 'accused' : 'unsure', list }
+  const said = STATED.test(a.kind) && a.sure >= .8 && list.find(isIt)
+  if (said) return { say: 'accused', list: [{ ...said, p: Math.max(said.p, from) }, ...list.filter(c => c !== said)] }
+  return { say: one?.p >= from && isIt(one) ? 'accused' : 'unsure', list }
 }
 
 /** Every mod that has something to do with the crash, with its clues as numbers from 0 to 1. */
@@ -95,6 +99,8 @@ export function evidence(log, answers) {
   for (const m of log.all(/(?:ERROR|FATAL)[^\n]{0,200}?([\w.\-/]+\.json):[\w.$]+[^\n]*/g, 12)) clue(get(log.mods.mixin(m[1].split('/').pop()), m.line), 'failed')
   for (const m of log.all(/WARN[^\n]{0,200}?([\w.\-/]+\.json):[\w.$]+[^\n]*/g, 12)) get(log.mods.mixin(m[1].split('/').pop()), m.line)
   for (const m of log.all(/\(([\w-]{2,40})\) (?:has failed to load|encountered an error)|(?:apply for mod|loading (?:for )?mod|loading errors? (?:for|in)) '?([\w-]{2,40})'? (?:failed|error)/gi, 6)) clue(get(log.mods.id(m[1] || m[2]), m.line), 'failed')
+  // plugins that a server could not start, or that failed on an event
+  for (const m of log.all(/(?:Could not load '?plugins[\\/]([\w.-]{2,60}?)(?:-v?\d[\w.+-]*)?\.jar|(?:Error occurred while (?:en|dis)abling|Could not pass event \w+ to|generated an exception while executing task \d+ for|Exception while enabling) ([\w-]{2,40}))/g, 12)) { const id = (m[1] || m[2]).replace(/-v?\d.*$/, ''); clue(get(log.mods.id(id), m.line), 'failed') }
   // the last loud lines and the mods they name
   { let n = 0, from = Math.max(0, log.lines.length - 1500); const had = new Set()
     for (let i = log.lines.length - 1; i >= from && n < 6; i--) { const l = log.lines[i]; if (!/[\/ \[](?:ERROR|FATAL|SEVERE|WARN)\b/.test(l.slice(0, 160))) continue
@@ -112,7 +118,7 @@ export function evidence(log, answers) {
   if (own.length && own.length < 5) for (const m of own) clue(get(m), 'few', 1 / own.length)
 
   const crowd = seen.filter(c => !isLibrary(c.mod)).length
-  for (const c of seen) { if (isLibrary(c.mod)) clue(c, 'library'); if (isWatcher(c.mod) || DRAWS.test(flat(c.mod.id))) clue(c, 'bystander'); clue(c, 'crowd', Math.min(1, Math.max(0, crowd - 1) / 8)) }
+  for (const c of seen) { if (isLibrary(c.mod)) clue(c, 'library'); if (isWatcher(c.mod) || DRAWS.test(flat(c.mod.id))) clue(c, 'bystander'); clue(c, 'crowd', Math.min(1, Math.max(0, crowd - 1) / 8)); clue(c, 'noisy', Math.min(1, Math.log1p(log.traces.length) / 4)) }
   return seen
 }
 

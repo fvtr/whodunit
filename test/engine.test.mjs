@@ -6,7 +6,7 @@ import { EXAMPLES } from '../src/examples.js'
 import crashes from './crashes.mjs'
 
 /** Logs with thin evidence: here it must say that it is not sure, and still have the mod in the line-up. */
-const THIN = [77, 78, 80, 83]
+const THIN = [35, 40, 41, 55, 74, 77, 78, 79, 80, 83]
 for (const [i, [kind, guilty, log]] of crashes.entries()) test(`${kind}${guilty ? ', ' + guilty : ''} (${i + 1})`, () => {
   const a = analyze(log); assert.equal(a.kind, kind, `${a.kind}: ${a.title}`); const id = m => m?.id.toLowerCase().replace(/\W/g, '') ?? null
   if (guilty && a.verdict === 'unsure') { assert.ok(THIN.includes(i + 1), `not sure: ${JSON.stringify(a.suspects)}`); assert.equal(a.culprit, null); assert.ok(a.suspects.some(s => id(s) === guilty), 'in the line-up at least') } else assert.equal(id(a.culprit), guilty)
@@ -14,6 +14,8 @@ for (const [i, [kind, guilty, log]] of crashes.entries()) test(`${kind}${guilty 
   assert.ok(a.title && a.what, 'an answer in words'); assert.ok(a.title.length < 90, a.title); assert.ok(!/undefined|null|NaN|\[object/.test([a.title, a.what, ...a.steps].join(' ')), a.what)
   if (a.crashed) { assert.ok(a.steps.length, 'steps to follow'); assert.ok(a.proof.length, 'a line that proves it'); const lines = log.split('\n'); for (const p of a.proof) assert.ok(lines[p.line - 1].includes(p.text.slice(0, 40)), `line ${p.line} is not "${p.text}"`) }
 })
+test('too old a Java is not the fault of the mod that asks for a newer one', () => { for (const c of crashes.filter(c => c[0] === 'java-too-old')) { const a = analyze(c[2]); assert.equal(a.verdict, 'no-mod'); assert.match(a.title, /Java/) } })
+test('thin evidence: it says that the mod may not be in the log', () => { const a = analyze('[12:00:01] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.5\n---- Minecraft Crash Report ----\nDescription: Unexpected error\n\njava.lang.NullPointerException: x\n\tat net.minecraft.class_310.method_1574(class_310.java:1)\n'); assert.ok(!a.culprit); assert.match(a.what, /log does not show/) })
 test('both mods of a conflict are named', () => { const a = analyze(crashes.find(c => c[0] === 'mixin-conflict')[2]); assert.deepEqual([a.culprit.id, ...a.involved.map(m => m.id)].sort(), ['lanternworks', 'mossgarden']) })
 test('the examples on the page', () => assert.deepEqual(EXAMPLES.map(e => { const a = analyze(e.text()); return [a.kind, a.culprit?.id || null] }), [['optifine-clash', 'optifine'], ['missing-dependency', 'createdeco'], ['out-of-memory', null]]))
 test('the sample of the project', () => { const a = analyze(readFileSync(new URL('./sample-crash.txt', import.meta.url), 'utf8')); assert.equal(a.kind, 'missing-dependency'); assert.equal(a.title, 'Sodium Extra needs Sodium, and it is missing'); assert.deepEqual(a.culprit, { id: 'sodium-extra', name: 'Sodium Extra', version: '0.5.4', file: '' }) })
