@@ -1,4 +1,4 @@
-<p align="center"><a href="https://fvtr.github.io/whodunit/"><img src="docs/demo.webp" alt="a crash log is dropped on the page. a light runs down the log, one line catches fire, and the answer reads: OptiFine and Sodium cannot run together" width="100%"></a></p>
+<p align="center"><a href="https://fvtr.github.io/whodunit/"><img src="docs/demo.webp" alt="a crash log is dropped on the page. a light runs down the log, one line catches fire, and the answer reads: OptiFine and Sodium cannot run together. below it three suspects stand up in a line-up: Sodium 31%, OptiFine 28%, Optifabric 12%" width="100%"></a></p>
 
 # whodunit
 

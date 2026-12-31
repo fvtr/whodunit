@@ -139,7 +139,9 @@ dt { font-size: 15px; color: var(--faint); } dd { margin: 2px 0 0; overflow-wrap
 .who .a { fill: var(--body); } .who .b { fill: var(--body2); } .who .c { fill: var(--body3); } .who .d { fill: var(--body2); } .who .o { display: none; }
 .who[data-it] b { color: var(--dust); } .who[data-it] .a { fill: var(--it); } .who[data-it] .b { fill: var(--it2); } .who[data-it] .c { fill: var(--it3); } .who[data-it] .d { fill: var(--it2); }
 .who[data-gone] :is(.a, .b, .c, .d) { display: none; } .who[data-gone] .o { display: block; fill: none; stroke: var(--faint); stroke-width: 2; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; }
-.who svg { animation: stand .6s calc(.95s + var(--i) * 90ms) var(--ease) backwards; transform-origin: 50% 100%; }
+.who svg { animation: stand .6s calc(.12s + var(--i) * 130ms) var(--ease) backwards; transform-origin: 50% 100%; }
+.who b { animation: fade .3s calc(.5s + var(--i) * 130ms) backwards; }
+.chart[data-wait] .who :is(svg, b) { animation-play-state: paused; } @media print { .who :is(svg, b) { animation: none; } }
 .names { margin-top: 12px; text-align: center; line-height: 1.25; }
 .names span { padding: 0 6px; min-width: 0; color: var(--soft); hyphens: auto; } .names [data-it] { color: var(--text); font-weight: 640; }
 .lineup ul { list-style: none; margin-top: clamp(22px, 2.4vw, 34px); }

@@ -111,9 +111,12 @@ function Result({ a, name, title, onOpen, onAgain }: { a: Answer; name: string; 
 /** Up to three suspects in front of a height chart. How tall one stands is how likely it is. */
 function LineUp({ a, onOpen }: { a: Answer; onOpen: (line: number) => void }) {
   const accused = a.verdict === 'accused' ? 1 : a.verdict === 'clash' ? 2 : 0, called = (s: Suspect) => s.name || s.id, gone = a.missing >= .1
+  const chart = useRef<HTMLDivElement>(null), [seen, setSeen] = useState(false)
+  // They stand up when somebody looks: on most screens the chart starts below the edge.
+  useEffect(() => { const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { setSeen(true); o.disconnect() } }, { threshold: .6 }); o.observe(chart.current!); return () => o.disconnect() }, [])
   return (
     <section className="lineup"><h2>{a.suspects.length + (gone ? 1 : 0) > 1 ? 'The line-up' : 'The suspect'}</h2>
-      <div className="chart" aria-hidden>
+      <div className="chart" ref={chart} data-wait={!seen || undefined} aria-hidden>
         {[100, 75, 50, 25].map(n => <i key={n} style={{ bottom: `${n}%` }}><u>{n}</u></i>)}
         {a.suspects.map((s, i) => <div key={s.id + i} className="who" data-it={i < accused || undefined} style={{ '--p': s.odds, '--i': i } as React.CSSProperties}><b>{pc(s.odds)}</b><Body /></div>)}
         {gone && <div className="who" data-gone style={{ '--p': a.missing, '--i': 3 } as React.CSSProperties}><b>{pc(a.missing)}</b><Body /></div>}
