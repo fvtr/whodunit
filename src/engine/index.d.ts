@@ -1,7 +1,10 @@
 export interface Mod { id: string; name: string; version: string; file: string }
+export interface Suspect extends Mod { odds: number; why: string; proof: { line: number; text: string } | null }
 export interface Answer {
   kind: string; group: string; label: string; title: string; what: string; steps: string[]
-  culprit: Mod | null; involved: Mod[]; sure: number; certainty: 'stated' | 'likely' | 'a guess'; crashed: boolean
+  verdict: 'accused' | 'clash' | 'unsure' | 'no-mod' | 'nothing'
+  /** Nobody when it is not sure. The line-up still has them, the likeliest first, three at most. */
+  culprit: Mod | null; suspects: Suspect[]; involved: Mod[]; sure: number; certainty: 'stated' | 'likely' | 'a guess'; crashed: boolean
   proof: { line: number; text: string }[]
   env: { minecraft?: string; loader?: string; loaderVersion?: string; java?: string; javaMajor?: number; system?: string; maxMemory?: number; gpu?: string; server?: boolean; mods: number }
   lines: number; ms: number
