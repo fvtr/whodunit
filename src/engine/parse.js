@@ -1,5 +1,5 @@
 // Turns the text of a log into something the rules can ask questions about.
-import { Mods, flat } from './mods.js'
+import { Mods, flat, isLibrary, isWatcher } from './mods.js'
 
 const EXC = /^(?:\[[^\]]*\] ?)*(?:\[[^\]]*\]: ?)?(?:Exception in thread "[^"]*" |Caused by: |Caused by \d+: |Exception message: |Failure message: |Reported exception thrown! ?|Error: |Exception: |.{0,60}?: )?((?:[a-zA-Z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable|Failure|Death|Interrupt|Crash|Loss)[\w$]*|[a-z]\w*\.[A-Z]\w*Exception|java\.lang\.(?:Error|Exception|Throwable))(?:: ?(.*))?$/
 
@@ -65,7 +65,7 @@ function traces(lines) {
 export function frame(l, line) {
   let s = l.trim().slice(3).replace(/\$\$Lambda(?:\$\d+)?\/(?:0x)?[0-9a-f]+/, '$$$$Lambda'); const p = s.indexOf('('); if (p < 0) return null
   const head = s.slice(0, p), slash = head.lastIndexOf('/'), path = head.slice(slash + 1), dot = path.lastIndexOf('.'); if (dot < 0) return null
-  const jar = (s.match(/~?\[([^\]!]{1,200}?\.jar)/) || [])[1]
+  const jar = (s.match(/~?\[([^\]!]{1,200}?\.jar)/) || head.match(/^([^\s/]+\.jar)\/\//) || [])[1] // Paper writes the file of the plugin in front
   return { line, module: slash < 0 ? '' : head.slice(0, slash), path: path.slice(0, dot), method: path.slice(dot + 1), jar: jar ? jar.split('/').pop() : '', source: s.slice(p + 1, s.indexOf(')', p)) }
 }
 
@@ -78,7 +78,7 @@ function fatal(log) {
   if (log.report >= 0 || log.description) { const from = log.description?.line ?? log.report; trace = byLine(from); if (trace && trace.line > from + 25) trace = null; why = 'report'; trace = deeper(log, trace) }
   if (!trace && !why) {
     const loud = log.all(/(?:\/FATAL\]|\[FATAL\]|Reported exception thrown!|Unreported exception thrown!|Exception in thread "(?:main|Render thread|Server thread|Client thread)"|Encountered an unexpected exception|Failed to start the minecraft server|Minecraft has crashed|Minecraft Crash Report|Exception caught from launcher|Unable to launch|Failed to start Minecraft|Game crashed|#@!@#|Crash report saved to|This crash report has been saved to|Could not execute entrypoint stage|A mod crashed on startup|Exiting launch|Exception in server tick loop|Incompatible mods? (?:set|found)|Mod resolution (?:failed|encountered)|Error during pre-loading phase|Loading errors encountered|Mixin apply (?:for mod \S+ )?failed)[^\n]*/, 60)
-      .filter(m => !/Preparing crash report|Unable to launch process|\/(?:DEBUG|TRACE|INFO)\](?!.*(?:Crash report saved|saved to))/.test(log.lines[m.line]) && !((/Mixin apply/.test(m[0]) || /FATAL\]/.test(m[0]) && !/crash|fail|unexpected|exception|error/i.test(m[0])) && m.line < lines.length - 200)) // a mixin that failed, or a missing picture, while the game went on did not end it
+      .filter(m => !/Preparing crash report|Unable to launch process|\/(?:DEBUG|TRACE|INFO)\](?!.*(?:Crash report saved|saved to))/.test(log.lines[m.line]) && !((/Mixin apply/.test(m[0]) || /FATAL\]/.test(m[0]) && (/Suppressed additional \d+ model|did not load due to/.test(m[0]) || !/crash|fail|unexpected|exception|error/i.test(m[0]))) && m.line < lines.length - 200)) // a mixin that failed, or a missing picture, while the game went on did not end it
     const last = !loud.length && lines.slice(-8).some(l => /\/FATAL\][^\n]*Preparing crash report/.test(l)); if (last) { why = 'loud'; trace = ts.findLast(t => t.last > lines.length - 200) || null }
     if (loud.length) {
       why = 'loud'
@@ -102,6 +102,7 @@ const RUNNING = /: Done \(|joined the game|logged in with entity id|Preparing sp
 const PLUGIN = /(?:Could not pass event \S+ to|Error occurred while (?:enabling|disabling)|Task #\d+ for) ([\w .+-]{2,60}?) v?\d\S*|Could not load (?:plugin )?'?(?:[\w./\\ -]{0,80}[\\/])?([\w .+()[\]-]{2,90}?\.jar)'?|Plugin ([\w .+-]{2,60}?) v?\d\S* (?:has )?generated an exception/
 const CONNECTION = /Network Disconnect: A fatal|disconnected with reason: Internal Exception|Exception caught in connection|lost connection: Internal Exception|critical exception handling a packet|exception while handling in channel|Failed to (?:en|de)code packet/
 const HANGS = /Watchdog Thread\/ERROR\]|[Tt]he server has (?:not responded|stopped responding)|^Full thread dump|^"(?:Server|Render|Client) thread"/
+const THREAD = /(?:Render|Server|Client) thread\/(?:ERROR|SEVERE)|(?:Render|Server|Client) thread[^\n]{0,40}STDERR/, MISTAKE = /NullPointer|NoClassDef|NoSuch(?:Method|Field)|IllegalState|IllegalArgument|ClassCast|IndexOutOf|ConcurrentModification|ClassNotFound|UnsupportedOperation|AbstractMethod/
 const BROKE = /Error executing task on|uncaughtException|ReportedException|A critical error occurred|crash report handler|Preparing crash report|^Exception in thread "/
 /** Nothing in the log says "crash", and still something went wrong: a plugin that fails, a lost connection, a server that hangs, an error the game swallowed, a log that stops halfway. */
 function trouble(log) {
@@ -117,6 +118,10 @@ function trouble(log) {
   if (plugins.length) { const p = plugins[0]; return { kind: 'plugin-failed', line: p.line, plugin: p, trace: after(p.line, 3) } }
   if (lost > late || lost >= 0 && !running) { let t = ts.findLast(t => t.line <= lost && lost - t.last < 40) || after(lost, 3); if (t && !/Connection reset|ClosedChannel|Timeout|timed out/.test(t.chain.map(e => e.type + e.message).join())) return { kind: 'disconnected', line: lost, trace: t } }
   if (broke >= 0 && (!running || broke > late && !log.stopped)) { const t = after(broke, 3) || ts.findLast(t => t.line <= broke && broke - t.last < 5); if (t || !running) return { kind: 'swallowed', line: broke, trace: t } }
+  if (!log.stopped) { // a mistake of a mod on one of the game's own threads, in the last tenth of a log that nobody closed: what the player saw last
+    const t = ts.findLast(t => t.line > lines.length * .9 && THREAD.test(lines.slice(Math.max(0, t.line - 2), t.line + 1).join('\n')) && MISTAKE.test(t.chain.at(-1).type) && t.chain.some(e => e.frames.slice(0, 4).some(f => { const m = log.mods.frame(f); return m && !isLibrary(m) && !isWatcher(m) })))
+    if (t) return { kind: 'swallowed', line: t.line, trace: t }
+  }
   if (!log.stamped && lines.length < 800) { const i = lines.findIndex(l => /^\s*at [\w.$/@+-]+\(/.test(l)), f = i < 0 ? [] : lines.slice(i, i + 200).map((l, k) => /^\s*at /.test(l) ? frame(l, i + k) : null).filter(Boolean); if (f.length) return { kind: 'swallowed', line: Math.max(0, i - 1), trace: { line: i, last: i + f.length, chain: [{ type: '', short: '', message: lines[Math.max(0, i - 1)].trim(), line: Math.max(0, i - 1), frames: f, said: '' }] } } }
   if (!running && !log.stopped && lines.some(l => /\/(?:INFO|WARN|ERROR|DEBUG)\]|\] \[[A-Z]+\]/.test(l))) { const end = lines.findLastIndex(l => l.trim()); return { kind: 'cut-off', line: end, trace: ts.findLast(t => t.last > lines.length - 60 && t.chain.some(e => e.frames.length)) || null, starting: lines.some(l => /ModLauncher running|Loading (?:for game )?Minecraft|Loading \d+ mods|\[main\/|\/main\]|modloading-worker|Starting minecraft server|Launching wrapped/i.test(l)) } }
   return null
@@ -181,6 +186,7 @@ function modList(log) {
     if (/Loading \d+ mods:/.test(l)) { loading = 1; continue }
     if (loading) { if ((m = /^[\s|\\-]*- ([a-z][\w\-]*) (\S+)/.exec(l))) { add({ id: m[1], name: '', version: m[2] }); continue } loading = 0 }
     if (/^\s*Suspected Mods?: /.test(l)) for (m of l.matchAll(/(?:^\s*Suspected Mods?: |, )([^,()][^()]{0,60}) \(([a-z][\w-]*)\)/g)) add({ id: m[2], name: m[1] })
+    if ((m = /\]: (?:\[([\w.-]{2,40})\] )?(?:Enabling|Loading(?: server plugin)?) ([\w.-]{2,40}) v\d\S*/.exec(l)) && (!m[1] || flat(m[1]) === flat(m[2]))) add({ id: m[2], name: m[2], plugin: true }) // Bukkit and its family
     if (l.startsWith('\t\t') && (m = /^\t\t(.{2,60}?) (\S*\d\S*) \(([a-z][\w]*)\)$/.exec(l))) add({ id: m[3], name: m[1], version: m[2] })
   }
   return [...out.values()].filter(m => !['minecraft', 'java', 'mcp', 'fml', 'forge', 'neoforge', 'fabricloader', 'quiltloader', 'mixinextras'].includes(flat(m.id)))

@@ -6,7 +6,7 @@ import { EXAMPLES } from '../src/examples.js'
 import crashes from './crashes.mjs'
 
 /** Logs with thin evidence: here it must say that it is not sure, and still have the mod in the line-up. */
-const THIN = [35, 40, 41, 55, 74, 77, 78, 79, 80, 83]
+const THIN = [34, 35, 38, 40, 41, 55, 57, 59, 73, 74, 77, 78, 79, 80, 83, 84, 89, 90]
 for (const [i, [kind, guilty, log]] of crashes.entries()) test(`${kind}${guilty ? ', ' + guilty : ''} (${i + 1})`, () => {
   const a = analyze(log); assert.equal(a.kind, kind, `${a.kind}: ${a.title}`); const id = m => m?.id.toLowerCase().replace(/\W/g, '') ?? null
   if (guilty && a.verdict === 'unsure') { assert.ok(THIN.includes(i + 1), `not sure: ${JSON.stringify(a.suspects)}`); assert.equal(a.culprit, null); assert.ok(a.suspects.some(s => id(s) === guilty), 'in the line-up at least') } else assert.equal(id(a.culprit), guilty)
@@ -34,3 +34,19 @@ test('orders for the terminal never leave the engine', () => { const a = analyze
 test('the text for a friend says when it is not certain', () => assert.match(message(analyze(crashes.find(c => c[0] === 'mod-bug')[2])), /likely, not certain/))
 test('a log out of a docker box reads like any other', () => { const log = crashes.find(c => c[0] === 'mod-bug')[2], a = analyze(log.split('\n').map(l => '2026-10-17 21:59:05 mc-1  | ' + l).join('\n')); assert.equal(a.kind, 'mod-bug'); assert.ok(a.culprit || a.suspects.length) })
 test('a server that was closed cleanly is not a crash', () => assert.equal(analyze('[12:00:01] [Server thread/INFO]: Starting minecraft server version 1.21.4\n[12:00:04] [Server thread/INFO]: Done (3.1s)! For help, type "help"\n[12:09:00] [Server thread/INFO]: Stopping server\n[12:09:01] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved').crashed, false))
+const NAMED = a => [a.culprit, ...a.involved, ...a.suspects].filter(Boolean).map(m => m.id.toLowerCase())
+const LIST = `\tFabric Mods: \n${['fabric-api: Fabric API 0.92', 'lanternworks: Lantern Works 2.1', 'mossgarden: Moss Garden 1.4', ...'abcdefgh'.split('').map(c => `filler${c}: Filler ${c} 1.0`)].map(l => '\t\t' + l).join('\n')}\n`
+test('a clash that Fabric only warns about is not the reason', () => {
+  const a = analyze(`[12:00:00] [main/WARN]: Warnings were found!\n - Mod 'Moss Garden' (mossgarden) 1.4 conflicts with any version of mod 'Filler a' (fillera), which is present with the following versions: 1.0!\n[12:00:01] [main/INFO]: Loading Minecraft 1.20.1 with Fabric Loader 0.15.3\n---- Minecraft Crash Report ----\nDescription: Unexpected error\n\njava.lang.NullPointerException: oops\n\tat com.pixelfox.lanternworks.Lamp.shine(Lamp.java:12)\n\n${LIST}`)
+  assert.notEqual(a.kind, 'incompatible-mods'); assert.equal(a.suspects[0].id, 'lanternworks')
+  assert.equal(analyze(`[12:00:00] [main/ERROR]: Incompatible mods found!\n - Mod 'Moss Garden' (mossgarden) 1.4 is incompatible with any version of mod 'Lantern Works' (lanternworks), but version 2.1 is present!\n`).kind, 'incompatible-mods')
+})
+test('only what the log knows as a mod can be a suspect', () => {
+  const crash = frame => analyze(`[12:00:01] [main/INFO]: Loading Minecraft 1.20.1 with Fabric Loader 0.15.3\n---- Minecraft Crash Report ----\nDescription: Unexpected error\n\njava.lang.NullPointerException: oops\n\tat ${frame}\n\tat com.pixelfox.lanternworks.Lamp.shine(Lamp.java:12)\n\n${LIST}`)
+  for (const f of ['org.somebody.tinyparser.Reader.read(Reader.java:4)', 'com.example.plugin.Main.run(Main.java:1)', 'top.mc.dev.Main.run(Main.java:1)', 'kotlin.collections.CollectionsKt.first(Collections.kt:1)']) assert.deepEqual([...new Set(NAMED(crash(f)))].filter(id => !/lanternworks/.test(id)), [], f)
+})
+test('a mixin file is not a mod: refmaps and templates', () => {
+  const a = file => NAMED(analyze(`[12:00:01] [main/INFO]: Loading Minecraft 1.20.1 with Fabric Loader 0.15.3\n[12:00:02] [main/ERROR]: Mixin apply failed ${file}:LampMixin -> net.minecraft.class_310: org.spongepowered.asm.mixin.injection.throwables.InjectionError: Critical injection failure\n---- Minecraft Crash Report ----\nDescription: Initializing game\n\norg.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError: ${file}:LampMixin failed\n\tat net.minecraft.class_310.<init>(class_310.java:1)\n\n${LIST}`))
+  assert.ok(!a('examplemod.mixins.json').includes('examplemod')); assert.deepEqual([...new Set(a('lanternworks-refmap.json'))].filter(id => /refmap/.test(id)), [])
+})
+test('it never claims more than the logs of others have shown', () => { for (const [, , log] of crashes) for (const s of analyze(log).suspects) assert.ok(s.odds <= .85, s.odds) })

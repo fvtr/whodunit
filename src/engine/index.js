@@ -7,10 +7,10 @@
 import { Log } from './parse.js'
 import rules, { BACKUP, KINDS, file, javaFor, update } from './rules.js'
 import { sameMod } from './mods.js'
-import { evidence, honest, odds, reason, verdict } from './lineup.js'
+import { TOP, evidence, honest, odds, reason, verdict } from './lineup.js'
 
 export { KINDS, javaFor }
-export const VERSION = 4
+export const VERSION = 5
 
 export function analyze(text) {
   const t0 = now(), log = new Log(text), answers = []
@@ -20,7 +20,7 @@ export function analyze(text) {
   const clean = m => m && { id: m.id, name: m.name, version: m.version || '', file: m.file || '' }
   const three = v.list.slice(0, 3).filter(c => c.p >= .01), sum = Math.max(1, three.reduce((n, c) => n + honest(c.p), 0)), two = n => Math.round(n * 100) / 100
   const suspects = three.map(c => { const r = reason(c); return { ...clean(c.mod), odds: two(honest(c.p) / sum), why: r.why, proof: real(r.line) ? line(r.line) : null } })
-  const culprit = clean(a.culprit) || null, all = suspects.reduce((n, c) => n + c.odds, 0), named = v.say === 'accused' ? suspects[0].odds : v.say === 'clash' ? suspects[0].odds + suspects[1].odds : 0
+  const culprit = clean(a.culprit) || null, all = suspects.reduce((n, c) => n + c.odds, 0), named = v.say === 'accused' ? suspects[0].odds : v.say === 'clash' ? Math.min(TOP, suspects[0].odds + suspects[1].odds) : 0
   return {
     kind: a.kind, group: KINDS[a.kind][1], label: KINDS[a.kind][0], title: a.title, what: a.what.trim(), steps: a.steps.filter(Boolean),
     verdict: v.say, culprit, suspects, involved: (a.involved || []).filter(m => m && !sameMod(m, culprit)).map(clean),
