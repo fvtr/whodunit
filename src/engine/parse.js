@@ -1,7 +1,7 @@
 // Turns the text of a log into something the rules can ask questions about.
 import { Mods, flat } from './mods.js'
 
-const EXC = /^(?:\[[^\]]*\] ?)*(?:\[[^\]]*\]: ?)?(?:Exception in thread "[^"]*" |Caused by: |Caused by \d+: |Exception message: |Failure message: |Reported exception thrown! ?|Error: |Exception: |.{0,60}?: )?((?:[a-zA-Z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable|Failure|Death|Interrupt|Crash|Loss)[\w$]*|[a-z]\w*\.[A-Z]\w*Exception)(?:: ?(.*))?$/
+const EXC = /^(?:\[[^\]]*\] ?)*(?:\[[^\]]*\]: ?)?(?:Exception in thread "[^"]*" |Caused by: |Caused by \d+: |Exception message: |Failure message: |Reported exception thrown! ?|Error: |Exception: |.{0,60}?: )?((?:[a-zA-Z_][\w$]*\.)+[A-Z][\w$]*(?:Exception|Error|Throwable|Failure|Death|Interrupt|Crash|Loss)[\w$]*|[a-z]\w*\.[A-Z]\w*Exception|java\.lang\.(?:Error|Exception|Throwable))(?:: ?(.*))?$/
 
 export class Log {
   constructor(text) {
@@ -9,13 +9,14 @@ export class Log {
     this.lines = text.split('\n')
     // Most of a long log is chatter. The rules only read what is left without it, which makes them ten times faster.
     const keep = []; for (let i = 0; i < this.lines.length; i++) { const l = this.lines[i]; if (l.length < 9000 && !(QUIET.test(l) && !l.includes('rash'))) keep.push(i) }
-    this.loud = index(this.lines, keep)
+    this.loud = index(this.lines, keep, 4000)
     this.traces = traces(this.lines)
     this.report = this.lines.findLastIndex(l => l.startsWith('---- Minecraft Crash Report ----') || l.includes('---- Minecraft Crash Report ----'))
     this.facts = index(this.lines, this.lines.length < 6000 ? null : [...this.lines.keys()].filter(i => i < 1500 || this.report >= 0 && i >= this.report || i > this.lines.length - 1500))
     this.env = environment(this); this.mods = new Mods(modList(this)); this.env.mods = this.mods.list.length
-    const d = this.find(/^\s*Description: (?!This section contains)(.+)$/m, Math.max(0, this.report))
+    const said = /^\s*Description: (?!This section contains)(.+)$/m, d = this.find(said, Math.max(0, this.report)) || this.report > 0 && this.find(said) // the last report may be cut off; then an earlier one counts
     this.description = d ? { line: d.line, text: d[1].trim() } : null
+    this.mods.learn(this.traces.flatMap(t => t.chain.flatMap(e => e.frames.map(f => f.path))))
     Object.assign(this, fatal(this))
   }
   /** First match among the lines that matter, with the number of its line. */
@@ -30,7 +31,8 @@ export class Log {
 }
 const QUIET = /^.{0,60}[/ ](?:INFO|DEBUG|TRACE)\]/
 /** Some lines of the log (never the empty ones) joined to one text, and the way back from a place in it to the line number. */
-function index(lines, keep) {
+function index(all, keep, most = 9000) {
+  const lines = all.map(l => l.length > most ? l.slice(0, most) : l) // no line of a log is that long, and an endless one would keep the rules busy for hours
   const nums = (keep || lines.map((_, i) => i)).filter(i => /\S/.test(lines[i])), starts = new Int32Array(nums.length); let p = 0; for (let i = 0; i < nums.length; i++) { starts[i] = p; p += lines[nums[i]].length + 1 }
   const seek = (list, v) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (list[m] <= v) a = m; else b = m - 1 } return a }
   return { text: nums.map(i => lines[i]).join('\n'), starts, line: pos => nums[seek(starts, pos)], at: (line, up) => { const i = seek(nums, line); return up && nums[i] < line ? i + 1 : i } }
@@ -40,7 +42,7 @@ function index(lines, keep) {
 function traces(lines) {
   const out = []; let cur = null, ex = null, quiet = 0
   for (let i = 0; i < lines.length; i++) {
-    const l = lines[i]
+    let l = lines[i]; if (ex && l.startsWith('[')) { const at = l.indexOf(']: \tat '); if (at > 0) l = l.slice(at + 3) } // Forge 1.7 to 1.12 writes every frame as a line of its own
     if (ex && (l.startsWith('\tat ') || /^\s*at [\w.$/<@+%-]/.test(l))) { const f = frame(l, i); if (f) ex.frames.push(f); quiet = 0; continue }
     if (!l || l.length > 6000) { quiet++; continue }
     const cause = l.includes('Caused by')
@@ -56,7 +58,7 @@ function traces(lines) {
 function frame(l, line) {
   let s = l.trim().slice(3).replace(/\$\$Lambda(?:\$\d+)?\/(?:0x)?[0-9a-f]+/, '$$$$Lambda'); const p = s.indexOf('('); if (p < 0) return null
   const head = s.slice(0, p), slash = head.lastIndexOf('/'), path = head.slice(slash + 1), dot = path.lastIndexOf('.'); if (dot < 0) return null
-  const jar = (s.match(/~?\[([^\]!]+?\.jar)/) || [])[1]
+  const jar = (s.match(/~?\[([^\]!]{1,200}?\.jar)/) || [])[1]
   return { line, module: slash < 0 ? '' : head.slice(0, slash), path: path.slice(0, dot), method: path.slice(dot + 1), jar: jar ? jar.split('/').pop() : '', source: s.slice(p + 1, s.indexOf(')', p)) }
 }
 
@@ -65,11 +67,11 @@ function fatal(log) {
   const { lines, traces: ts } = log, byLine = from => ts.find(t => t.line >= from)
   const exit = log.find(/(?:Process (?:exited|crashed) with (?:exit ?)?code:? ?|Exit code:? ?|exit code )(-?\d+)/i), code = exit ? +exit[1] : null
   const hs = log.find(/^#? ?A fatal error has been detected by the Java Runtime Environment/m) || log.find(/^# There is insufficient memory for the Java Runtime Environment to continue/m)
-  let trace = null, why = ''
-  if (log.report >= 0 || log.description) { const from = log.description?.line ?? log.report; trace = byLine(from); if (trace && trace.line > from + 25) trace = null; why = 'report' }
+  let trace = null, why = '', unborn = false
+  if (log.report >= 0 || log.description) { const from = log.description?.line ?? log.report; trace = byLine(from); if (trace && trace.line > from + 25) trace = null; why = 'report'; trace = deeper(log, trace) }
   if (!trace && !why) {
     const loud = log.all(/(?:\/FATAL\]|\[FATAL\]|Reported exception thrown!|Unreported exception thrown!|Exception in thread "(?:main|Render thread|Server thread|Client thread)"|Encountered an unexpected exception|Failed to start the minecraft server|Minecraft has crashed|Minecraft Crash Report|Exception caught from launcher|Unable to launch|Failed to start Minecraft|Game crashed|#@!@#|Crash report saved to|This crash report has been saved to|Could not execute entrypoint stage|A mod crashed on startup|Exiting launch|Exception in server tick loop|Incompatible mods? (?:set|found)|Mod resolution (?:failed|encountered)|Error during pre-loading phase|Loading errors encountered|Mixin apply (?:for mod \S+ )?failed)[^\n]*/, 60)
-      .filter(m => !/Preparing crash report|Unable to launch process|\/(?:DEBUG|TRACE|INFO)\](?!.*(?:Crash report saved|saved to))/.test(log.lines[m.line]) && !(/Mixin apply/.test(m[0]) && m.line < lines.length - 200)) // a mixin that failed while the game went on did not end it
+      .filter(m => !/Preparing crash report|Unable to launch process|\/(?:DEBUG|TRACE|INFO)\](?!.*(?:Crash report saved|saved to))/.test(log.lines[m.line]) && !((/Mixin apply/.test(m[0]) || /FATAL\]/.test(m[0]) && !/crash|fail|unexpected|exception|error/i.test(m[0])) && m.line < lines.length - 200)) // a mixin that failed, or a missing picture, while the game went on did not end it
     const last = !loud.length && lines.slice(-8).some(l => /\/FATAL\][^\n]*Preparing crash report/.test(l)); if (last) { why = 'loud'; trace = ts.findLast(t => t.last > lines.length - 200) || null }
     if (loud.length) {
       why = 'loud'
@@ -77,12 +79,26 @@ function fatal(log) {
       trace ??= ts.findLast(t => t.line < loud.at(-1).line && loud.at(-1).line - t.last < 60) || null
     }
   }
+  if (why === 'loud' && trace) trace = deeper(log, trace)
+  // a mod that could not even be created ends every start, whatever falls over afterwards
+  if (why === 'report' || why === 'loud') { const first = log.find(/Failed to create mod instance\. ModID: [\w-]+/), t = first && ts.find(t => t.line >= first.line && t.line <= first.line + 3); if (t && (!trace || t.line < trace.line)) { trace = t; unborn = true } }
   const stamped = lines.slice(0, 400).filter(l => /^\[[^\]]{4,60}\] ?\[[^\]]+\/[A-Z]+\]/.test(l)).length
   // a pasted stack trace without any log around it: somebody cut out what mattered
   if (!trace && !why && ts.length && stamped < 12 && lines.length < 800 && !(stamped && /\/(?:WARN|INFO|DEBUG)\]/.test(lines[ts[0].line - 1] || ''))) { trace = ts.find(t => t.chain.some(e => e.frames.length)) || ts[0]; why = 'snippet' }
   if (!why && code && ![0, 130, 143, 1073741510, -1073741510].includes(code)) { why = 'exit'; trace = ts.findLast(t => t.last > lines.length - 260) || null }
   if (!why && hs) why = 'native'
-  return { exit: exit ? { code, line: exit.line } : null, hs, trace, why, stamped, stopped: (i => i < 0 ? null : { line: i })(lines.findLastIndex(l => l.length < 200 && /: (?:Stopping!|Stopping server|Stopping the server)$/.test(l.trimEnd()))), chain: trace?.chain || [] }
+  return { exit: exit ? { code, line: exit.line } : null, hs, trace, why, unborn, stamped, stopped: (i => i < 0 ? null : { line: i })(lines.findLastIndex(l => l.length < 200 && /: (?:Stopping!|Stopping server|Stopping the server)$/.test(l.trimEnd()))), chain: trace?.chain || [] }
+}
+
+/** Two reports hide their story: Forge hangs the real one under "Suppressed", and the watchdog writes what the server was doing into a list of threads. */
+function deeper(log, trace) {
+  if (/ModLoadingException/.test(trace?.chain.at(-1).type) && !trace.chain.some(e => e.frames.some(f => log.mods.frame(f)))) { const next = log.traces.find(t => t.line > trace.line && t.line < trace.line + 9); if (next) return next }
+  if (!trace || trace.chain.some(e => e.frames.some(f => log.mods.frame(f)))) return trace
+  const end = log.lines.findIndex((l, i) => i > trace.line && l.startsWith('-- ')), inside = log.traces.find(t => t.line > trace.line && (end < 0 || t.line < end) && /^\s*Suppressed: /.test(log.lines[t.line]) && t.chain.some(e => /[Mm]ixin|Injection/.test(e.type) || e.frames.some(f => log.mods.frame(f))))
+  if (inside) return inside
+  const at = /Watching Server/.test(log.description?.text) ? log.lines.findIndex((l, i) => i > trace.line && /^\s*(?:Threads: )?"Server thread"/.test(l)) : -1; if (at < 0) return trace
+  const frames = []; for (let i = at + 1; i < log.lines.length && i < at + 400 && log.lines[i].trim(); i++) if (/^\s*at /.test(log.lines[i])) { const f = frame(log.lines[i], i); if (f) frames.push(f) }
+  return frames.length ? { ...trace, chain: [...trace.chain, { ...trace.chain.at(-1), frames }] } : trace
 }
 
 function environment(log) {
@@ -117,7 +133,8 @@ function modList(log) {
     if (/^\s*Fabric Mods:/.test(l)) { fabric = 1; continue }
     if (fabric) { if ((m = /^\s{2,}([a-z][\w\-]*): (.+?)(?: (\S*\d\S*))?$/.exec(l))) { add({ id: m[1], name: m[2], version: m[3] || '', depth: l.search(/\S/) }); continue } if (/^\t\S/.test(l)) fabric = 0 }
     if (/Loading \d+ mods:/.test(l)) { loading = 1; continue }
-    if (loading) { if ((m = /^\s*(?:\||\\|-|\s)*-+ ([a-z][\w\-]*) (\S+)/.exec(l))) { add({ id: m[1], name: '', version: m[2] }); continue } loading = 0 }
+    if (loading) { if ((m = /^[\s|\\-]*- ([a-z][\w\-]*) (\S+)/.exec(l))) { add({ id: m[1], name: '', version: m[2] }); continue } loading = 0 }
+    if (/^\s*Suspected Mods?: /.test(l)) for (m of l.matchAll(/(?:^\s*Suspected Mods?: |, )([^,()][^()]{0,60}) \(([a-z][\w-]*)\)/g)) add({ id: m[2], name: m[1] })
     if (l.startsWith('\t\t') && (m = /^\t\t(.{2,60}?) (\S*\d\S*) \(([a-z][\w]*)\)$/.exec(l))) add({ id: m[3], name: m[1], version: m[2] })
   }
   return [...out.values()].filter(m => !['minecraft', 'java', 'mcp', 'fml', 'forge', 'neoforge', 'fabricloader', 'quiltloader', 'mixinextras'].includes(flat(m.id)))

@@ -7,7 +7,10 @@ const PLATFORM = /^(java|javax|jdk|sun|com\.sun|kotlin|kotlinx|scala|groovy|net\
 
 /** Libraries: they stand in the middle of a crash, but whoever called them did it. */
 const LIB = new Set(['architectury', 'fabricapi', 'geckolib', 'catnip', 'ponder', 'portinglib', 'clothconfig', 'kotlinforforge', 'fabriclanguagekotlin', 'curios', 'trinkets', 'balm', 'moonlight', 'puzzleslib', 'forgeconfigapiport', 'placeholderapi', 'textplaceholderapi', 'yetanotherconfiglibv3', 'yacl', 'midnightlib', 'cardinalcomponents', 'cca', 'owolib', 'owo', 'resourcefullib', 'resourcefulconfig', 'bookshelf', 'citadel', 'libipn', 'collective', 'supermartijn642corelib', 'supermartijn642configlib', 'creativecore', 'mixinbooter', 'ccl', 'codechickenlib', 'cofhcore', 'placebo', 'autoreglib', 'zeta', 'flywheel', 'registrate', 'orbit', 'playeranimator', 'playeranim', 'satin', 'veil', 'lodestone', 'fusion', 'connector', 'forgifiedfabricapi', 'kilt', 'terrablender', 'glitchcore', 'framework', 'oneconfig', 'essential', 'eventbus', 'rhino', 'bclib', 'jupiter', 'unilib', 'baublesapi', 'mantle', 'patchouli', 'lithostitched'])
-export const isLibrary = m => !!m && (LIB.has(flat(m.id)) || LIB.has(flat(m.name)) || /(^|[_-])(lib|library|core[_-]?lib)$/i.test(m.id || ''))
+/** Mods that stand around the work of others to measure or to catch it. They are in every stack trace and hardly ever the reason. */
+const WATCH = new Set(['neruina', 'observable', 'spark', 'notenoughcrashes', 'crashassistant', 'vanillafix', 'modernfix'])
+export const isWatcher = m => !!m && WATCH.has(flat(m.id))
+export const isLibrary = m => !!m && (LIB.has(flat(m.id)) || LIB.has(flat(m.name)) || /^porting_lib|(^|[_-])(lib|library|core[_-]?lib)$/i.test(m.id || ''))
 
 /** Packages that do not say the mod's name, with the id and the name people know. */
 const PACKAGES = [
@@ -36,11 +39,13 @@ const PACKAGES = [
 ]
 export const NAMES = Object.fromEntries([...PACKAGES.filter(p => p[1]).map(p => [flat(p[1]), p[2]]), ['fabricapi', 'Fabric API'], ['fabric', 'Fabric API'], ['kotlinforforge', 'Kotlin for Forge'], ['fabriclanguagekotlin', 'Fabric Language Kotlin'], ['clothconfig2', 'Cloth Config'], ['geckolib', 'GeckoLib'], ['rubidium', 'Rubidium'], ['magnesium', 'Magnesium'], ['oculus', 'Oculus'], ['indium', 'Indium'], ['curios', 'Curios API'], ['ferritecore', 'FerriteCore'], ['yetanotherconfiglibv3', 'YetAnotherConfigLib'], ['forgifiedfabricapi', 'Forgified Fabric API'], ['neoforge', 'NeoForge'], ['forge', 'Forge'], ['minecraft', 'Minecraft'], ['fabricloader', 'Fabric Loader'], ['java', 'Java']])
 
-const TLD = new Set('com net org dev io me eu pl fr de it xyz team fun gg cc app co uk us ca ru se nl be ch at au nz jp cn kr br es pt fi no dk cz sk hu ro ua tv info biz club site online tech top ovh ink moe games studio software rocks plus one zone foundry gay cat art world land space in mc github gitlab codeberg'.split(' '))
+const TLD = new Set('com net org dev io me eu pl fr de it xyz team fun gg cc app co uk us ca ru se nl be ch at au nz jp cn kr br es pt fi no dk cz sk hu ro ua tv info biz club codes site online tech top ovh ink moe games studio software rocks plus one zone foundry gay cat art world land space in mc github gitlab codeberg'.split(' '))
 const GENERIC = new Set('mod mods minecraft fabric forge neoforge quilt common client server shared mixin mixins core api impl implementation internal util utils utility init registry registries main platform loader content render renderer rendering screen gui entity entities item items block blocks tile tileentity tileentities world worldgen event events handler handlers network config compat integration asm coremod github gitlab addon addons project base lib library src java'.split(' '))
 /** Method names that Mixin writes into other people's classes: handler$abc000$create$tick. */
-const INJECTED = /(?:handler|redirect|modify|localvar|constant|args|wrapOperation|wrapWithCondition|wrapMethod|modifyExpressionValue|modifyReturnValue|modifyReceiver|inject|md[0-9a-f]+|mixinextras\$bridge)\$[a-z0-9]{3,}\$([a-z][a-z0-9_]{2,})\$/i
-const PREFIXED = /^([a-z][a-z0-9_]{2,})\$[a-zA-Z]/
+const INJECTED = /^md[0-9a-f]{4,}\$([a-z][a-z0-9_-]*)\$|(?:handler|redirect|modify|localvar|constant|args|wrapOperation|wrapWithCondition|wrapMethod|modifyExpressionValue|modifyReturnValue|modifyReceiver|inject)\$[a-z0-9]{3,}\$([a-z][a-z0-9_]{2,})\$/i
+const PREFIXED = /^([a-zA-Z]\w{2,})\$[a-zA-Z]/
+/** Folders that only stand directly under the name of a mod: in com.hbm.items.machine the mod is hbm, not machine. */
+const INSIDE = new Set('common client server mixin mixins util utils utility init registry registries screen gui entity entities item items block blocks tile tileentity tileentities world worldgen event events handler handlers network config compat integration render renderer rendering asm'.split(' '))
 
 export const titled = id => String(id || '').replace(/[_-]+/g, ' ').replace(/(^|\s)\w/g, c => c.toUpperCase()).replace(/([a-z])([A-Z][a-z])/g, '$1 $2').trim()
 export const isPlatform = path => !path.includes('.') || PLATFORM.test(path) 
@@ -52,7 +57,7 @@ export class Mods {
   }
   has(...ids) { for (const id of ids) { const m = this.byId.get(flat(id)); if (m) return m } return null }
   /** The log itself writes a nicer name next to an id, sometimes with the version: 'Moss Garden' (mossgarden) 1.2.0. */
-  say(id, name, version) { const k = flat(id); if (k && name && !this.said.has(k)) this.said.set(k, name.trim()); if (k && version && !this.versions.has(k)) this.versions.set(k, version.replace(/[.,;:]+$/, '')) }
+  say(id, name, version) { const k = flat(id); if (k && name && !this.said.has(k)) this.said.set(k, name.trim()); if (k && version && !this.versions.has(k)) this.versions.set(k, version.slice(0, 80).replace(/[.,;:]+$/, '')) }
   /** A mod by its id, with everything the log knows about it. */
   id(id, how = 'named') {
     const clean = String(id || '').replace(/§./g, '').replace(/^['"\s]+|['"\s]+$/g, ''), k = flat(clean)
@@ -61,7 +66,7 @@ export class Mods {
     return m ? { ...m, name: niceName(m.name && flat(m.name) !== k || !this.said.has(k) ? m : { ...m, name: this.said.get(k) }), how } : { id: clean, name: NAMES[k] || this.said.get(k) || (/[A-Z ]/.test(clean) ? clean : titled(clean)), version: this.versions.get(k), how }
   }
   file(name, how = 'file') {
-    const f = String(name || '').replace(/§./g, '').split(/[\\/]/).pop().trim(); if (!f) return null
+    const f = String(name || '').replace(/§./g, '').split(/[\\/]/).pop().trim().slice(0, 200); if (!f) return null
     const m = this.byFile.get(flat(f)); if (m) return { ...m, name: niceName(m), file: f, how }
     const id = f.replace(/\.jar.*$/i, '').replace(/[-_+ ]?(?:mc)?v?\d[\w.+-]*$/i, '').replace(/[-_](?:neo)?(?:forge|fabric|quilt|mc|universal|all)$/i, '').replace(/[-_](?:neo)?(?:forge|fabric|quilt)$/i, '') || f
     const known = this.byId.get(flat(id)); return known ? { ...known, name: niceName(known), file: f, how } : { id: id.toLowerCase(), name: NAMES[flat(id)] || titled(id), file: f, how }
@@ -73,13 +78,15 @@ export class Mods {
     const id = String(config).replace(/\.json5?$/i, '').replace(/(^|[.\-_])mixins?(?=$|[.\-_])/gi, '$1').replace(/(^|[.\-_])(common|client|server|main|forge|fabric|neoforge|early|late|compat|init|core)(?=$|[.\-_])/gi, '$1').replace(/^[.\-_]+|[.\-_]+$/g, '').replace(/[.\-_]{2,}.*$/, '').split('.')[0]
     return this.id(id || parts[0], 'mixin')
   }
+  /** Looks at all the code in the log once, to know which first names are a mod (com.probejs.ProbeJS) and which are a person (com.simibubi.create). */
+  learn(paths) { this.whole = new Set(); for (const p of new Set(paths)) { if (isPlatform(p)) continue; const s = p.split('.'); let i = 0; while (i < s.length - 2 && TLD.has(s[i])) i++; if (i === s.length - 2 || INSIDE.has(s[i + 1])) this.whole.add(s[i]) } }
   /** The mod a stack frame belongs to, or null when it is the game, the loader or Java. */
   frame(f, all = []) {
-    let inj = (f.method.match(INJECTED) || [])[1]
-    if (!inj) { inj = (f.method.match(PREFIXED) || [])[1]; if (inj && !isPlatform(f.path) && f.path.toLowerCase().split('.').includes(inj.toLowerCase())) inj = null } // a class that speaks to that mod, not code of that mod
-    if (inj && !['lambda', 'access', 'mixinextras', 'fabric', 'neoforge', 'forge', 'md', 'handler', 'redirect'].includes(inj.toLowerCase()) && !/^(fabric_|neoforge_)/.test(inj)) return { ...this.id(inj), how: 'injected' }
+    const method = f.method.replace(/^mixinextras\$bridge\$/, '').replace(/\$mixinextras\$(?:wrapped|bridge).*$/, ''), hit = method.match(INJECTED); let inj = hit?.[1] || hit?.[2]
+    if (!inj) { inj = (method.match(PREFIXED) || [])[1]; if (inj && (/[A-Z]/.test(inj) && !this.byId.has(flat(inj)))) inj = null; if (inj && !isPlatform(f.path) && f.path.toLowerCase().split('.').includes(inj.toLowerCase())) inj = null } // a class that speaks to that mod, not code of that mod
+    if (inj && !['lambda', 'access', 'mixinextras', 'fabric', 'neoforge', 'forge', 'md', 'handler', 'redirect', 'arclight', 'mohist', 'magma', 'ketting', 'youer', 'banner', 'catserver'].includes(inj.toLowerCase()) && !/^(fabric_|neoforge_)/.test(inj)) return { ...this.id(inj), how: /^(?:mixinextras\$bridge\$)?(?:wrapOperation|wrapMethod|redirect)\$|\$mixinextras\$/.test(f.method) || /^md[0-9a-f]+\$/.test(f.method) && isPlatform(f.path) ? 'around' : 'injected' }
     if (isPlatform(f.path)) return null
-    const at = f.module.match(/([a-z][\w-]*)@/); if (at && !['mcbootstrap', 'minecraft', 'neoforge', 'forge'].includes(flat(at[1]))) { const m = this.byId.get(flat(at[1])); if (m) return { ...m, name: niceName(m), how: 'frame' } }
+    const at = f.module.match(/([a-z][\w-]{0,80})@/); if (at && !['mcbootstrap', 'minecraft', 'neoforge', 'forge'].includes(flat(at[1]))) { const m = this.byId.get(flat(at[1])); if (m) return { ...m, name: niceName(m), how: 'frame' } }
     return this.package(f.path, f.jar, all)
   }
   package(path, jar, all = []) {
@@ -96,7 +103,7 @@ export class Mods {
       const own = rest.filter(s => !GENERIC.has(s)), first = own[0] || rest[0] || segs[0]
       // "subtick.QueueElement" stands next to "subtick.queues.X": then the first word is already the mod
       const flatRoot = !tld && all.some(f => f.path.startsWith(first + '.') && f.path.split('.').length === 2)
-      let id = flatRoot || own.length < 2 ? first : own[1]
+      let id = flatRoot || own.length < 2 || INSIDE.has(rest[rest.indexOf(first) + 1]) || this.whole?.has(first) ? first : own[1]
       const near = [id, first].map(w => this.list.find(m => flat(w).length > 3 && (flat(m.id).includes(flat(w)) || flat(w).includes(flat(m.id)) && flat(m.id).length > 3))).find(Boolean)
       if (near) r = { ...near, name: niceName(near), how: 'frame' }
       else if (jar && !/^(minecraft|client-|server-|forge-|neoforge-)/i.test(jar) && /\.jar$/i.test(jar)) r = { ...this.file(jar), id, how: 'frame' }

@@ -3,8 +3,7 @@
 //   import { analyze } from './engine/index.js'
 //   analyze(text) -> { kind, title, what, culprit, involved, steps, proof, sure, env, ... }
 //
-// It runs in the browser on every key press, in Node (cli.mjs, the tests, data/eval/score.mjs)
-// and behind the Python API, so there is only one set of rules.
+// It runs in the browser, on the command line and in the tests, so there is only one set of rules.
 import { Log } from './parse.js'
 import rules, { KINDS, javaFor } from './rules.js'
 import { sameMod } from './mods.js'
@@ -30,7 +29,7 @@ const now = () => globalThis.performance?.now?.() ?? Date.now()
 /** Takes user names, addresses and codes out of a text before it is shown to somebody else. */
 export const redact = s => String(s)
   .replace(/([A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+)[^\\/\s"']+/gi, '$1you').replace(/(\/(?:home|Users)\/)[^/\s"':]+/g, '$1you')
-  .replace(/\b[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, m => /@\d/.test(m) ? m : '(email)').replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)/g, '(address)')
+  .replace(/(?<![\w.+-])[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, m => /@\d/.test(m) ? m : '(email)').replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)/g, '(address)')
   .replace(/(?<![\w.+-])(\d{2,3})((?:\.\d{1,3}){3})(?![\w.+-])/g, (m, a) => m.split('.').every(n => +n < 256) ? '(address)' : m)
   .replace(/((?:access|session)[_ -]?(?:token|id)["']?[:=, ]+)[\w.:-]{12,}/gi, '$1(hidden)').replace(/(Setting user: ?|--username,? )\S+/g, '$1you')
 
