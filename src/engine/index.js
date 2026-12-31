@@ -5,23 +5,39 @@
 //
 // It runs in the browser, on the command line and in the tests, so there is only one set of rules.
 import { Log } from './parse.js'
-import rules, { KINDS, javaFor } from './rules.js'
+import rules, { BACKUP, KINDS, file, javaFor, update } from './rules.js'
 import { sameMod } from './mods.js'
+import { evidence, odds, reason, verdict } from './lineup.js'
 
 export { KINDS, javaFor }
-export const VERSION = 2
+export const VERSION = 3
 
 export function analyze(text) {
-  const t0 = now(), log = new Log(text)
-  let a; for (const rule of rules) { a = rule(log); if (a) break }
-  const proof = [...new Set((a.proof || []).filter(n => Number.isInteger(n) && n >= 0 && n < log.lines.length))]
+  const t0 = now(), log = new Log(text), answers = []
+  for (const rule of rules) { let a; try { a = rule(log) } catch (e) { if (!answers.length) throw e } if (a) answers.push(a) } // the first one that fits is the answer, the others are clues
+  const v = verdict(answers[0], odds(evidence(log, answers), answers[0])), a = headline(log, answers[0], v)
+  const line = n => ({ line: n + 1, text: log.lines[n].trim() }), real = n => Number.isInteger(n) && n >= 0 && n < log.lines.length
   const clean = m => m && { id: m.id, name: m.name, version: m.version || '', file: m.file || '' }
-  const culprit = clean(a.culprit) || null
+  const suspects = v.list.slice(0, 3).filter(c => c.p >= .01).map(c => { const r = reason(c); return { ...clean(c.mod), odds: Math.round(c.p * 100) / 100, why: r.why, proof: real(r.line) ? line(r.line) : null } })
+  const culprit = clean(a.culprit) || null, named = v.say === 'accused' ? v.list[0].p : v.say === 'clash' ? Math.max(v.list[0].p + v.list[1].p, a.sure) : 0
   return {
     kind: a.kind, group: KINDS[a.kind][1], label: KINDS[a.kind][0], title: a.title, what: a.what.trim(), steps: a.steps.filter(Boolean),
-    culprit, involved: (a.involved || []).filter(m => m && !sameMod(m, culprit)).map(clean), sure: a.sure, certainty: a.sure >= .9 ? 'stated' : a.sure >= .65 ? 'likely' : 'a guess',
-    proof: proof.map(line => ({ line: line + 1, text: log.lines[line].trim() })), crashed: !['no-crash', 'not-a-log', 'empty'].includes(a.kind),
+    verdict: v.say, culprit, suspects, involved: (a.involved || []).filter(m => m && !sameMod(m, culprit)).map(clean),
+    sure: named || v.say === 'unsure' && v.list.length ? Math.round((named || v.list[0].p) * 100) / 100 : a.sure, certainty: v.say === 'unsure' ? 'a guess' : a.sure >= .9 ? 'stated' : a.sure >= .65 || v.say === 'accused' ? 'likely' : 'a guess',
+    proof: [...new Set(a.proof || [])].filter(real).map(line), crashed: v.say !== 'nothing',
     env: log.env, lines: log.lines.length, ms: now() - t0,
+  }
+}
+
+/** The words of the answer. The questions wrote them for one culprit, so they change when there is none. */
+function headline(log, a, { say, list }) {
+  const all = list.slice(0, 3).filter(c => c.p >= .01).map(c => c.mod), [m] = all, names = all.map(x => x.name), and = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+  if (say !== 'unsure' || !m) return a
+  const root = log.chain.findLast?.(e => e.message || e.frames.length), said = a.culprit || !a.what ? `${KINDS[a.kind][0]}, and the log does not settle which one.` : a.what
+  return {
+    ...a, culprit: null, title: 'Not sure who did it', what: `${said} ${names.length > 1 ? `These ${names.length === 2 ? 'two' : 'three'} were there: ${and}. Being there is no proof.` : `${and} was there. That is no proof.`}`,
+    involved: all, proof: a.proof?.length ? a.proof : root ? [root.line] : [],
+    steps: [a.steps.includes(BACKUP) && BACKUP, 'Did you add or update a mod right before this? Take that one out first.', `If not, start with ${m.name}: ${update(log, m).replace(/^G/, 'g')}`, names.length > 1 ? `Still crashing? Take out ${names.length === 2 ? 'the two' : 'the three'} one at a time and start the game after each.` : `Still crashing? Take ${file(m)} out and start the game again.`],
   }
 }
 const now = () => globalThis.performance?.now?.() ?? Date.now()

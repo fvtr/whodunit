@@ -86,7 +86,7 @@ export class Mods {
     if (!inj) { inj = (method.match(PREFIXED) || [])[1]; if (inj && (/[A-Z]/.test(inj) && !this.byId.has(flat(inj)))) inj = null; if (inj && !isPlatform(f.path) && f.path.toLowerCase().split('.').includes(inj.toLowerCase())) inj = null } // a class that speaks to that mod, not code of that mod
     if (inj && !['lambda', 'access', 'mixinextras', 'fabric', 'neoforge', 'forge', 'md', 'handler', 'redirect', 'arclight', 'mohist', 'magma', 'ketting', 'youer', 'banner', 'catserver'].includes(inj.toLowerCase()) && !/^(fabric_|neoforge_)/.test(inj)) return { ...this.id(inj), how: /^(?:mixinextras\$bridge\$)?(?:wrapOperation|wrapMethod|redirect)\$|\$mixinextras\$/.test(f.method) || /^md[0-9a-f]+\$/.test(f.method) && isPlatform(f.path) ? 'around' : 'injected' }
     if (isPlatform(f.path)) return null
-    const at = f.module.match(/([a-z][\w-]{0,80})@/); if (at && !['mcbootstrap', 'minecraft', 'neoforge', 'forge'].includes(flat(at[1]))) { const m = this.byId.get(flat(at[1])); if (m) return { ...m, name: niceName(m), how: 'frame' } }
+    const at = f.module.match(/([a-z][\w-]{0,80})@/); if (at && !['mcbootstrap', 'minecraft', 'neoforge', 'forge'].includes(flat(at[1]))) { const m = this.byId.get(flat(at[1])); if (m) return { ...m, name: niceName(m), how: 'frame' }; if (/^TRANSFORMER\//.test(f.module) && !/^(fml|mixin|jcplugin)/.test(at[1])) return this.id(at[1], 'frame') } // the loader writes the mod's id in front, also when there is no list of mods
     return this.package(f.path, f.jar, all)
   }
   package(path, jar, all = []) {

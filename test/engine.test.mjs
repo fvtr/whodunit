@@ -5,8 +5,12 @@ import { analyze, KINDS, message, toApi } from '../src/engine/index.js'
 import { EXAMPLES } from '../src/examples.js'
 import crashes from './crashes.mjs'
 
+/** Logs with thin evidence: here it must say that it is not sure, and still have the mod in the line-up. */
+const THIN = [77, 78, 80, 83]
 for (const [i, [kind, guilty, log]] of crashes.entries()) test(`${kind}${guilty ? ', ' + guilty : ''} (${i + 1})`, () => {
-  const a = analyze(log); assert.equal(a.kind, kind, `${a.kind}: ${a.title}`); assert.equal(a.culprit?.id.toLowerCase().replace(/\W/g, '') ?? null, guilty)
+  const a = analyze(log); assert.equal(a.kind, kind, `${a.kind}: ${a.title}`); const id = m => m?.id.toLowerCase().replace(/\W/g, '') ?? null
+  if (guilty && a.verdict === 'unsure') { assert.ok(THIN.includes(i + 1), `not sure: ${JSON.stringify(a.suspects)}`); assert.equal(a.culprit, null); assert.ok(a.suspects.some(s => id(s) === guilty), 'in the line-up at least') } else assert.equal(id(a.culprit), guilty)
+  assert.ok(a.suspects.length <= 3); assert.ok(a.suspects.every(s => s.odds >= 0 && s.odds <= 1 && s.why)); if (guilty) assert.ok(a.suspects.length)
   assert.ok(a.title && a.what, 'an answer in words'); assert.ok(a.title.length < 90, a.title); assert.ok(!/undefined|null|NaN|\[object/.test([a.title, a.what, ...a.steps].join(' ')), a.what)
   if (a.crashed) { assert.ok(a.steps.length, 'steps to follow'); assert.ok(a.proof.length, 'a line that proves it'); const lines = log.split('\n'); for (const p of a.proof) assert.ok(lines[p.line - 1].includes(p.text.slice(0, 40)), `line ${p.line} is not "${p.text}"`) }
 })

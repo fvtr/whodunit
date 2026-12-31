@@ -368,4 +368,4 @@ const why = e => /NullPointer/.test(e?.type) ? 'It used something that did not e
 function start(log, who, proof, involved, sure = .75) {
   return { kind: 'mod-startup', title: `${who.name} stops the game from starting`, what: `${who.name} made a mistake while it was loading, so the game could not start. ${why(root(log))}`, culprit: who, involved, proof, sure, steps: [update(log, who), `Did you change its settings? Move the file of ${who.name} out of the "config" folder and try again.`, `If it still crashes, take ${file(who)} out of your mods folder.`] }
 }
-export { titled }
+export { titled, update, file, BACKUP }

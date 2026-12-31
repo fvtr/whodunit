@@ -58,7 +58,7 @@ function traces(lines) {
   }
   return out
 }
-function frame(l, line) {
+export function frame(l, line) {
   let s = l.trim().slice(3).replace(/\$\$Lambda(?:\$\d+)?\/(?:0x)?[0-9a-f]+/, '$$$$Lambda'); const p = s.indexOf('('); if (p < 0) return null
   const head = s.slice(0, p), slash = head.lastIndexOf('/'), path = head.slice(slash + 1), dot = path.lastIndexOf('.'); if (dot < 0) return null
   const jar = (s.match(/~?\[([^\]!]{1,200}?\.jar)/) || [])[1]
