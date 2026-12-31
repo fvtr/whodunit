@@ -6,7 +6,7 @@ import { frame as asFrame } from './parse.js'
 const DRAWS = /^(sodium|embeddium|rubidium|magnesium|iris|oculus|flywheel)$/
 const GAME = /^(minecraft|java|forge|neoforge|fabric|fabricloader|fabricapi|fabricapibase|quilt|quiltloader|quiltedfabricapi|mixin|mixinextras|fml|mcp|minecraftcoderpack|https?|file|net|c|class|index|key|unknown|modid|patchwork|connectorextras)$/
 /** Answers that only repeat what the stack trace says. The others read words the loader wrote. */
-const TRACE = /^(mod-bug|mod-startup|ticking-entity|ticking-block|endless-loop|frozen|native-crash)$/
+const TRACE = /^(disconnected|swallowed|mod-bug|mod-startup|ticking-entity|ticking-block|endless-loop|frozen|native-crash)$/
 
 /** What each clue is worth, learned from real logs (see ACCURACY.md). Above zero: more likely. */
 export const WEIGHTS = { words: 1.78, plain: 1.65, answer: 1.48, said: 1.34, close: 1.31, involved: 1.2, none: 0.97, mixin: 0.95, other: 0.89, last: 0.88, few: 0.81, thing: 0.8, share: 0.78, report: 0.75, loud: 0.42, class: 0.35, also: 0.33, touched: 0.31, top: 0.25, failed: 0.25, caller: 0.19, nomod: -0.05, library: -0.41, unknown: -0.76, bystander: -0.9, crowd: -1.37 }
@@ -17,7 +17,7 @@ const STATED = .9, STATED_ODDS = .77
 /** Questions whose answer is that two mods cannot stand each other. */
 const CLASH = /^(mixin-conflict|incompatible-mods|optifine-clash|renderer-twice|package-clash|id-conflict|world-generation)$/
 /** Answers that leave the reason open. The others without a name (Java, memory, driver, ...) are an answer in themselves. */
-const OPEN = /^(game-bug|unknown-crash|mixin-failed|native-crash|frozen|ticking-entity|ticking-block|endless-loop|missing-code)$/
+export const OPEN = /^(plugin-failed|disconnected|swallowed|cut-off|game-bug|unknown-crash|mixin-failed|native-crash|frozen|ticking-entity|ticking-block|endless-loop|missing-code)$/
 
 export const crashed = a => !['no-crash', 'not-a-log', 'empty'].includes(a.kind)
 export const nobody = a => ({ none: 1, plain: crashed(a) ? 0 : 1, nomod: crashed(a) && !a.culprit && !OPEN.test(a.kind) ? 1 : 0, unknown: crashed(a) && !a.culprit ? 1 : 0 })

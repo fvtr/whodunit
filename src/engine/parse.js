@@ -8,7 +8,7 @@ const ODD = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b\n]*(?:\u0007|\u001b\\
 
 export class Log {
   constructor(text) {
-    this.text = text = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(ODD, '')
+    this.text = text = bare(String(text || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(ODD, ''))
     this.lines = text.split('\n')
     // Most of a long log is chatter. The rules only read what is left without it, which makes them ten times faster.
     const keep = []; for (let i = 0; i < this.lines.length; i++) { const l = this.lines[i]; if (l.length < 9000 && !(QUIET.test(l) && !l.includes('rash'))) keep.push(i) }
@@ -20,7 +20,8 @@ export class Log {
     const said = /^\s*Description: (?!This section contains)(.+)$/m, d = this.find(said, Math.max(0, this.report)) || this.report > 0 && this.find(said) // the last report may be cut off; then an earlier one counts
     this.description = d ? { line: d.line, text: d[1].trim() } : null
     this.mods.learn(this.traces.flatMap(t => t.chain.flatMap(e => e.frames.map(f => f.path))))
-    Object.assign(this, fatal(this))
+    Object.assign(this, fatal(this)); this.trouble = null
+    if (!this.why || this.why === 'snippet') { const t = trouble(this); if (t && (!this.why || /^(plugin-failed|disconnected|frozen)$/.test(t.kind))) { this.trouble = t; if (t.trace) Object.assign(this, { why: 'trouble', trace: t.trace, chain: t.trace.chain }) } }
   }
   /** First match among the lines that matter, with the number of its line. */
   find(re, fromLine = 0, where = this.loud) {
@@ -32,6 +33,9 @@ export class Log {
     while (out.length < most && (m = g.exec(this.loud.text))) { m.line = this.loud.line(m.index + (m[0].length - m[0].trimStart().length)); m.end = this.loud.line(m.index + m[0].trimEnd().length); out.push(m); if (!m[0]) g.lastIndex++ } return out
   }
 }
+/** Docker writes the time and the name of the box in front of every line. */
+const BOX = /^(?:\d{4}-\d\d-\d\d[ T][\d:.]+Z? [\w.-]{1,40}|[\w.-]{1,40}[-_]\d{1,2}) +\| /
+const bare = text => { const first = text.slice(0, 20000).split('\n').slice(0, 60); return first.length > 3 && first.filter(l => BOX.test(l)).length > first.length / 2 ? text.split('\n').map(l => l.replace(BOX, '')).join('\n') : text }
 const QUIET = /^.{0,60}[/ ](?:INFO|DEBUG|TRACE)\]/
 /** Some lines of the log (never the empty ones) joined to one text, and the way back from a place in it to the line number. */
 function index(all, keep, most = 9000) {
@@ -91,6 +95,45 @@ function fatal(log) {
   if (!why && code && ![0, 130, 143, 1073741510, -1073741510].includes(code)) { why = 'exit'; trace = ts.findLast(t => t.last > lines.length - 260) || null }
   if (!why && hs) why = 'native'
   return { exit: exit ? { code, line: exit.line } : null, hs, trace, why, unborn, stamped, stopped: (i => i < 0 ? null : { line: i })(lines.findLastIndex(l => l.length < 200 && /: (?:Stopping!|Stopping server|Stopping the server)$/.test(l.trimEnd()))), chain: trace?.chain || [] }
+}
+
+/** The game got far enough to be played. Before that, a log that simply stops has a reason to. */
+const RUNNING = /: Done \(|joined the game|logged in with entity id|Preparing spawn area|Saving chunks|dimensions are saved|Connecting to |Sound engine started|SoundSystem|OpenAL initialized|Created: \d+x\d+/
+const PLUGIN = /(?:Could not pass event \S+ to|Error occurred while (?:enabling|disabling)|Task #\d+ for) ([\w .+-]{2,60}?) v?\d\S*|Could not load (?:plugin )?'?(?:[\w./\\ -]{0,80}[\\/])?([\w .+()[\]-]{2,90}?\.jar)'?|Plugin ([\w .+-]{2,60}?) v?\d\S* (?:has )?generated an exception/
+const CONNECTION = /Network Disconnect: A fatal|disconnected with reason: Internal Exception|Exception caught in connection|lost connection: Internal Exception|critical exception handling a packet|exception while handling in channel|Failed to (?:en|de)code packet/
+const HANGS = /Watchdog Thread\/ERROR\]|[Tt]he server has (?:not responded|stopped responding)|^Full thread dump|^"(?:Server|Render|Client) thread"/
+const BROKE = /Error executing task on|uncaughtException|ReportedException|A critical error occurred|crash report handler|Preparing crash report|^Exception in thread "/
+/** Nothing in the log says "crash", and still something went wrong: a plugin that fails, a lost connection, a server that hangs, an error the game swallowed, a log that stops halfway. */
+function trouble(log) {
+  const { lines, traces: ts } = log, late = lines.length < 60 ? -1 : lines.length * .5, after = (i, far) => ts.find(t => t.line >= i && t.line <= i + far) || null, plugins = []
+  let lost = -1, hangs = -1, broke = -1, running = false
+  lines.forEach((l, i) => {
+    if (l.length > 6000) l = l.slice(0, 6000); if (!l) return
+    if (!running && RUNNING.test(l)) running = true
+    if (/ (?:for|to|enabling|disabling|load|Plugin) /.test(l)) { const m = plugins.length < 40 && !/\/(?:INFO|DEBUG)\]/.test(l) && PLUGIN.exec(l); if (m) plugins.push({ line: i, name: m[1] || m[3], file: m[2] }) }
+    if (CONNECTION.test(l)) lost = i; if (hangs < 0 && HANGS.test(l)) hangs = i; if (BROKE.test(l)) broke = i
+  })
+  if (hangs >= 0) { const at = stack(lines, hangs); if (at || /respond|Full thread/.test(lines[hangs])) return { kind: 'frozen', line: hangs, trace: at && { line: at[0].line, last: at.at(-1).line, chain: [{ type: '', short: '', message: '', line: hangs, frames: at, said: lines[hangs] }] } } }
+  if (plugins.length) { const p = plugins[0]; return { kind: 'plugin-failed', line: p.line, plugin: p, trace: after(p.line, 3) } }
+  if (lost > late || lost >= 0 && !running) { let t = ts.findLast(t => t.line <= lost && lost - t.last < 40) || after(lost, 3); if (t && !/Connection reset|ClosedChannel|Timeout|timed out/.test(t.chain.map(e => e.type + e.message).join())) return { kind: 'disconnected', line: lost, trace: t } }
+  if (broke >= 0 && (!running || broke > late && !log.stopped)) { const t = after(broke, 3) || ts.findLast(t => t.line <= broke && broke - t.last < 5); if (t || !running) return { kind: 'swallowed', line: broke, trace: t } }
+  if (!log.stamped && lines.length < 800) { const i = lines.findIndex(l => /^\s*at [\w.$/@+-]+\(/.test(l)), f = i < 0 ? [] : lines.slice(i, i + 200).map((l, k) => /^\s*at /.test(l) ? frame(l, i + k) : null).filter(Boolean); if (f.length) return { kind: 'swallowed', line: Math.max(0, i - 1), trace: { line: i, last: i + f.length, chain: [{ type: '', short: '', message: lines[Math.max(0, i - 1)].trim(), line: Math.max(0, i - 1), frames: f, said: '' }] } } }
+  if (!running && !log.stopped && lines.some(l => /\/(?:INFO|WARN|ERROR|DEBUG)\]|\] \[[A-Z]+\]/.test(l))) { const end = lines.findLastIndex(l => l.trim()); return { kind: 'cut-off', line: end, trace: ts.findLast(t => t.last > lines.length - 60 && t.chain.some(e => e.frames.length)) || null, starting: lines.some(l => /ModLauncher running|Loading (?:for game )?Minecraft|Loading \d+ mods|\[main\/|\/main\]|modloading-worker|Starting minecraft server|Launching wrapped/i.test(l)) } }
+  return null
+}
+/** What the main thread was doing when a watchdog or a person looked. */
+function stack(lines, from) {
+  let best = null
+  for (let i = from; i < lines.length && i < from + 20000; i++) {
+    const quoted = /^"(?:Server|Render|Client) thread"/.test(lines[i]); if (!quoted && !/Current Thread: Server thread/.test(lines[i])) continue
+    const out = []; for (let k = i + 1; k < lines.length && k < i + 300; k++) {
+      const l = lines[k]; if (quoted ? !l.trim() : /-{12}/.test(l)) break
+      const m = quoted ? /^\s*at (.+)/.exec(l) : /\]: ?\t+(?:at )?((?:[^\s(]+\/\/?)?(?:[\w$-]+\.)+[\w$<>-]+\([^)]*\).*)/.exec(l); if (!m) continue
+      const jar = /^([^\s/]+\.jar)\/\//.exec(m[1]), f = frame('at ' + m[1], k); if (f) out.push(jar ? { ...f, jar: jar[1] } : f)
+    }
+    if (out.length && (!best || out.length > best.length)) best = out; if (best && !quoted) break
+  }
+  return best
 }
 
 /** Two reports hide their story: Forge hangs the real one under "Suppressed", and the watchdog writes what the server was doing into a list of threads. */

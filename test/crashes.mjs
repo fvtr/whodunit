@@ -116,4 +116,39 @@ export default [
   ['out-of-memory', null, forge('Exception in server tick loop', 'java.lang.OutOfMemoryError: Java heap space\n\tat com.pixelfox.lanternworks.world.LightSpreader.walk(LightSpreader.java:88)')],
   // a mod whose name starts with an e keeps its e
   ['missing-dependency', 'embermoss', '[12:00:03] [main/ERROR] [net.neoforged.fml.loading.ModSorter/LOADING]: Missing or unsupported mandatory dependencies\n[12:00:04] [main/FATAL]: Loading errors encountered:\n\t- Mod embermoss requires mosscore 3.0 or above\n\tCurrently, mosscore is not installed'],
+  // nothing in these says "crash"
+  ['plugin-failed', 'lanternworks', `[12:00:01] [Server thread/INFO]: Starting minecraft server version 1.21.4
+[12:00:04] [Server thread/INFO]: Done (3.1s)! For help, type "help"
+[12:01:07] [Server thread/ERROR]: Could not pass event CreatureSpawnEvent to LanternWorks v2.1.0
+java.lang.NullPointerException: Cannot invoke "java.lang.reflect.Field.get(Object)" because "x" is null
+	at LanternWorks.jar/com.pixelfox.lanternworks.Spawns.onSpawn(Spawns.java:42) ~[LanternWorks.jar:?]
+	at org.bukkit.plugin.RegisteredListener.callEvent(RegisteredListener.java:70) ~[paper-api-1.21.4.jar:?]
+[12:02:00] [Server thread/INFO]: Stopping server`],
+  ['frozen', 'mossgarden', `[17:30:00] [Server thread/INFO]: Done (9.1s)! For help, type "help"
+[17:37:57] [Watchdog Thread/ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[17:37:57] [Watchdog Thread/ERROR]: ------------------------------
+[17:37:57] [Watchdog Thread/ERROR]: Current Thread: Server thread
+[17:37:57] [Watchdog Thread/ERROR]: 	Stack:
+[17:37:57] [Watchdog Thread/ERROR]: 		net.minecraft.world.level.Level.getBlockState(Level.java:1385)
+[17:37:57] [Watchdog Thread/ERROR]: 		mossgarden-1.0.2.jar//dev.fernwood.mossgarden.Growth.findPlace(Growth.java:195)
+[17:37:57] [Watchdog Thread/ERROR]: 		mossgarden-1.0.2.jar//dev.fernwood.mossgarden.Growth.tick(Growth.java:57)
+[17:37:57] [Watchdog Thread/ERROR]: ------------------------------
+[17:39:08] [Watchdog Thread/INFO]: Stopping server`],
+  ['disconnected', 'lanternworks', `[14:32:50] [Render thread/INFO]: Connecting to play.example.com, 25565
+[14:33:03] [Netty Client IO #0/ERROR]: Exception caught in connection
+io.netty.handler.codec.DecoderException: java.lang.IndexOutOfBoundsException: readerIndex(337) + length(9) exceeds writerIndex(391)
+	at net.minecraft.network.PacketDecoder.decode(PacketDecoder.java:50)
+	at com.pixelfox.lanternworks.net.LampPacket.read(LampPacket.java:18)
+[14:33:04] [Render thread/INFO]: Stopping worker threads`],
+  ['swallowed', 'mossgarden', `${Array.from({ length: 12 }, (_, i) => `[20:24:${i + 10}] [Render thread/INFO]: Created: ${i}x${i} atlas`).join('\n')}
+[20:24:50] [Render thread/INFO]: Sound engine started
+[20:25:11] [Render thread/ERROR]: Error executing task on Client
+java.lang.IllegalStateException: Unbound values in registry
+	at dev.fernwood.mossgarden.Recipes.bind(Recipes.java:12)
+	at net.minecraft.client.Minecraft.runAllTasks(Minecraft.java:900)
+[20:25:12] [Render thread/WARN]: Missing textures`],
+  ['cut-off', null, `[23:27:01] [main/INFO]: ModLauncher running: args [--launchTarget, forgeclient]
+[23:27:05] [main/INFO]: Loading 3 mods:
+[23:27:09] [main/INFO]: Launching target 'forgeclient'
+[23:27:13] [main/INFO]: Initializing MixinExtras`],
 ]
