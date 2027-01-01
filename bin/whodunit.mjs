@@ -12,7 +12,7 @@ const HELP = `whodunit: reads a Minecraft crash and shows who might have done it
   whodunit <file> ...      .txt, .log, .gz or .zip. several files: the one that says the most wins
   whodunit -               reads from a pipe
 
-  --text                   plain words to paste to a friend, with names and addresses taken out
+  --text                   plain words to paste to a friend, with names, addresses and login codes taken out
   --json                   everything it found, for scripts
   --version, --help
 

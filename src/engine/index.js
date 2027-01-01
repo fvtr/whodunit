@@ -46,12 +46,18 @@ function headline(log, a, { say, list }) {
 }
 const now = () => globalThis.performance?.now?.() ?? Date.now()
 
-/** Takes user names, addresses and codes out of a text before it is shown to somebody else. */
+/** Takes user names, addresses and keys out of a text before it is shown to somebody else. */
 export const redact = s => String(s)
-  .replace(/([A-Za-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+)[^\\/\s"']+/gi, '$1you').replace(/(\/(?:home|Users)\/)[^/\s"':]+/g, '$1you')
-  .replace(/(?<![\w.+-])[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, m => /@\d/.test(m) ? m : '(email)').replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)/g, '(address)')
-  .replace(/(?<![\w.+-])(\d{2,3})((?:\.\d{1,3}){3})(?![\w.+-])/g, (m, a) => m.split('.').every(n => +n < 256) ? '(address)' : m)
-  .replace(/((?:access|session)[_ -]?(?:token|id)["']?[:=, ]+)[\w.:-]{12,}/gi, '$1(hidden)').replace(/(Setting user: ?|--username,? )\S+/g, '$1you')
+  // whoever has a login token or a web hook can use it. old versions of the game write the token into the log
+  .replace(/(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?/g, '(hidden)').replace(/(discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/)[\w/-]+/gi, '$1(hidden)').replace(/(\w:\/\/)[^\s/:@]+:[^\s/@]+@/g, '$1(hidden)@')
+  .replace(/((?:(?:access|session)[_ -]?(?:token|id)["']?(?: is)?|--session)[:=, ]+)[\w.:-]{12,}/gi, '$1(hidden)')
+  // a Windows user can be called Ada O'Quist. the name ends where the next folder begins, and without one at the first space
+  .replace(/([a-z]:[\\/]+(?:Users|Documents and Settings)[\\/]+)(?:(?:[^\\/:*?"<>|\r\n']|(?<=\p{L})'(?=\p{L})){0,63}[^\\/:*?"<>|\s'](?=[\\/])|[^\\/\s"']+)/giu, '$1you').replace(/(\/(?:home|Users)\/)[^/\s"':]+/g, '$1you')
+  .replace(/(Setting user: ?|--username,? )\S+/g, '$1you').replace(/(?<![\w.+-])[\w.+-]+@[\w-]+\.[a-z]{2,}\b/gi, m => /@\d/.test(m) ? m : '(email)')
+  // [12:34:56] is a time, a1:d4:5e and so on the signature of a mod, and 17.0.8.1 can be a Java
+  .replace(/\[([0-9a-f:.]{2,45})(?:%[\w.-]+)?\]/gi, (m, a) => a.includes('::') || a.split(':').length > 6 ? '[(address)]' : m)
+  .replace(/(?<![\w:.])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){2,6}(?::[0-9a-f]{1,4}){1,5})(?![\w.]|:[0-9a-f]+:)/gi, '(address)').replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?=:\d{2,5}\b)/g, '(address)')
+  .replace(/(?<![\w.+-])(?<!\b(?:java|jdk|jre|version)\W{1,3})(\d{2,3})((?:\.\d{1,3}){3})(?![\w.+-])/gi, m => m.split('.').every(n => +n < 256) ? '(address)' : m)
 
 export const percent = n => `${Math.round(n * 100)}%`
 

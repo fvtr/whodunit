@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
-import { analyze, KINDS, message, toApi } from '../src/engine/index.js'
+import { analyze, KINDS, message, redact, toApi } from '../src/engine/index.js'
 import { EXAMPLES } from '../src/examples.js'
 import crashes from './crashes.mjs'
 
@@ -24,6 +24,21 @@ test('a log cut off anywhere never throws', () => { for (const [, , log] of cras
 test('strange input never throws', () => { for (const t of ['\0\0\0', '\n'.repeat(5000), 'a'.repeat(300000), 'Caused by: '.repeat(5000), '((((((\n'.repeat(3000), '\tat '.repeat(9000)]) { const t0 = performance.now(); analyze(t); assert.ok(performance.now() - t0 < 1500, 'too slow') } })
 test('the message for a friend hides who you are', () => {
   const m = message(analyze('---- Minecraft Crash Report ----\nDescription: Initializing game\n\njava.lang.OutOfMemoryError: Java heap space in C:\\Users\\mochi\\AppData\\mods from 81.2.69.142\n\tat a.b.C.d(C.java:1)')); assert.ok(!/mochi|81\.2\.69/.test(m), m); assert.match(m, /How to fix it:/)
+})
+test('nothing that is shared gives you away', () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', code = '0123456789abcdef0123456789abcdef'
+  for (const [text, want] of [
+    ['C:\\Users\\Ada Quist\\AppData\\mods\\a.jar', 'C:\\Users\\you\\AppData\\mods\\a.jar'], // names may have spaces
+    ['C:\\\\Users\\\\Ada Quist\\\\AppData', 'C:\\\\Users\\\\you\\\\AppData'], ["C:/Users/Ada O'Quist/AppData", 'C:/Users/you/AppData'],
+    ['/home/ada/.minecraft and /Users/ada/Library', '/home/you/.minecraft and /Users/you/Library'],
+    ['to /[2001:db8:0:1::5]:25565', 'to /[(address)]:25565'], ['to /2001:db8:0:1:0:0:0:5:25565', 'to /(address):25565'], ['2001:db8:7::5 refused', '(address) refused'], ['to /81.2.69.142:25565', 'to /(address):25565'],
+    [`(Session ID is token:${code}:${code})`, '(Session ID is (hidden))'], [`--session, token:${code}, --width`, '--session, (hidden), --width'], [`--accessToken, ${jwt}, --uuid`, '--accessToken, (hidden), --uuid'], [`Invalid token ${jwt}`, 'Invalid token (hidden)'],
+    ['https://discord.com/api/webhooks/123456789012345678/AbC-dEf_123 returned 404', 'https://discord.com/api/webhooks/(hidden) returned 404'], ['http://ada:hunter2@host.example:8080/x', 'http://(hidden)@host.example:8080/x'],
+  ]) assert.equal(redact(text), want)
+  for (const text of [ // and what helps to find the reason stays
+    "'C:/Users/you' and 'mods/x.jar'", 'C:\\Users\\you is not valid, see D:/x', '[12:34:56] [Render thread/ERROR] [12:34:56.789]', 'net.minecraft.class_310::method_1514 Face::add dead::beef', 'a.b.C.d(E.java:12) ~[?:?]',
+    'forge-47.2.0 1.20.1-47.2.0 4.0.7.1 0.16.5', 'Java 17.0.8.1', 'java version "11.0.20.1"', 'The session was closed: timed out', 'mods/session-tokens-2.1.0.jar', '|Manifest: a1:d4:5e:04:4f:d3:d6:e0:7b:37:97:cf:77:b0:de:ad', 'Manifest: NOSIGNATURE',
+  ]) assert.equal(redact(text), text)
 })
 test('the shape of the Python API', () => { const r = toApi(analyze(crashes[3][2])); for (const k of ['summary', 'cause', 'fix', 'culprit', 'category', 'confidence', 'matched', 'source']) assert.ok(k in r, k); assert.equal(typeof r.confidence, 'number'); assert.ok(Array.isArray(r.matched)) })
 test('the engine needs nothing but itself', () => { const dir = new URL('../src/engine/', import.meta.url); for (const f of readdirSync(dir).filter(f => f.endsWith('.js'))) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/^import .* from '([^']+)'|\b(fetch|XMLHttpRequest|require)\(/gm)) assert.ok(m[1]?.startsWith('./'), `${f}: ${m[0]}`) })

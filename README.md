@@ -39,7 +39,7 @@ $ npx github:fvtr/whodunit crash.txt
   3. Still crashing? Take out the two one at a time and start the game after each.
 ```
 
-`--text` prints it for a friend, with your user name and any addresses taken out. `--json` prints everything it knows. needs node 20.
+`--text` prints it for a friend, with your user name, addresses and login codes taken out. `--json` prints everything it knows. needs node 20.
 
 ## is it right?
 
