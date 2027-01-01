@@ -19,7 +19,7 @@
   "files": ["bin", "src/engine"],
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "page": "vite build",
     "check": "tsc --noEmit",
     "test": "node --test test/engine.test.mjs test/files.test.mjs test/cli.test.mjs"
   },
