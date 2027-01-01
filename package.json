@@ -4,7 +4,7 @@
   "description": "Reads a Minecraft crash log and shows up to three suspects, how sure it is and the lines that speak against them. No upload, no dependencies.",
   "type": "module",
   "license": "MIT",
-  "author": "fvtr",
+  "author": "fvtr <contact@fvtvrc.com> (https://fvtvrc.com)",
   "repository": { "type": "git", "url": "git+https://github.com/fvtr/whodunit.git" },
   "homepage": "https://fvtr.github.io/whodunit/",
   "bugs": "https://github.com/fvtr/whodunit/issues",
